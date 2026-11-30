@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="theme-color" content="#e5e5e2">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Walker — Brain center</title>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -9834,6 +9834,287 @@ setInterval(()=>{if(connected()&&tok&&Date.now()<exp-60000)sync(false)},300000);
   }
   const rd=window.renderDashboard;window.renderDashboard=function(){const r=rd.apply(this,arguments);render();return r};
   window.bcProjRender=render;addEventListener('load',()=>{render();setTimeout(render,1800)});
+})();
+</script>
+<style id="bc-mobile">
+/* ══ VERSÃO CELULAR: nada aqui vale para o PC ══ */
+@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+  :root{--sidebar:0px}
+  html,body{overflow-x:hidden}
+  .sidebar{position:fixed!important;inset:auto 0 0 0!important;width:100%!important;height:auto!important;flex-direction:row!important;align-items:center;gap:2px;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom))!important;border-radius:20px 20px 0 0!important;overflow-x:auto;overflow-y:hidden!important;z-index:150;
+    background:var(--surface)!important;box-shadow:0 -4px 20px rgba(0,0,0,.12)!important;transform:none!important;backdrop-filter:none!important;scrollbar-width:none;animation:none!important}
+  .logo-wrap,.nav-section-label,.sidebar-nav-sep{display:none!important}
+  .sidebar .nav-item{flex:0 0 auto;width:68px!important;min-height:52px;flex-direction:column;gap:3px;padding:6px 2px!important;margin:0!important;justify-content:center!important;animation:none!important}
+  .sidebar .nav-item span{display:block!important;font-size:10px;line-height:1.1;white-space:nowrap}
+  .sidebar .btn-quickadd{position:fixed;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));width:54px!important;height:54px;border-radius:50%!important;display:flex;align-items:center;justify-content:center;margin:0!important;padding:0!important;box-shadow:0 6px 18px rgba(0,0,0,.3);transform:none}
+  .sidebar .btn-quickadd span:last-child{display:none!important}
+  .sidebar .sidebar-footer{margin:0!important;padding:0!important;border:0!important;flex:0 0 auto}
+  .sidebar .sidebar-footer-row{display:flex;flex-direction:row;flex-wrap:nowrap}
+
+  .main{margin-left:0!important;width:100%;height:100vh;height:100dvh;padding:0 14px calc(150px + env(safe-area-inset-bottom))!important;overflow-x:hidden}
+  .main-topbar{padding:calc(12px + env(safe-area-inset-top)) 0 6px!important}
+  .greeting-card,.page-header{flex-wrap:wrap;gap:10px}
+  .greeting-card .greeting-title,.page-header-left h1{font-size:26px!important}
+  .page-header button,.greeting-card button{white-space:nowrap}
+  .page-header>div{flex-wrap:wrap}
+  .page .metrics-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .page .metric-card{min-width:0;padding:14px!important}
+  .page .metric-value{font-size:20px!important;overflow-wrap:anywhere}
+  .page .two-col,.bc-wrap{grid-template-columns:minmax(0,1fr)!important}
+  .page .two-col>*,.bc-wrap>*{min-width:0}
+  .card-header{flex-wrap:wrap;gap:8px}
+  .card-header>div{flex-wrap:wrap;max-width:100%}
+  .cfg-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .cfg-tabs>*{flex:0 0 auto}
+  #notas-grid,.pm-grid,.st-grid,.cw-cards,#kp-files-grid,#kp-notes-grid{grid-template-columns:minmax(0,1fr)!important}
+  .page table:not(.pj-table){display:block;overflow-x:auto;max-width:100%}
+  /* 16px evita o zoom automático do iPhone ao tocar num campo */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}
+  .modal-overlay .modal{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;max-height:88dvh;overflow-y:auto}
+  .cat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pj-kebab{opacity:1!important;pointer-events:auto!important}
+}
+</style>
+<!-- ══ SINCRONIZAÇÃO ENTRE DISPOSITIVOS (Supabase) ══ -->
+<style>
+#bcs-modal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:12px}
+#bcs-modal.open{display:flex}
+#bcs-box{background:var(--surface,#fff);color:var(--black,#111);border-radius:20px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;font-family:var(--font,sans-serif)}
+#bcs-box h3{font-size:18px;margin-bottom:6px}
+#bcs-box p{font-size:12px;line-height:1.5;opacity:.7;margin-bottom:10px}
+#bcs-box label{display:block;font-size:11px;font-weight:600;margin:8px 0 4px}
+#bcs-box input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit;font-size:16px}
+#bcs-box button{margin:12px 8px 0 0;padding:10px 16px;border-radius:99px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:600 13px var(--font,sans-serif);cursor:pointer}
+#bcs-box button.p{background:var(--black,#111);color:var(--surface,#fff)}
+#bcs-status{margin-top:12px;font-size:12px;font-weight:600}
+#bcs-btn{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;background:none;cursor:pointer;color:#b0afa8;flex:none}
+#bcs-dot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#aaa}
+</style>
+<div id="bcs-modal"><div id="bcs-box">
+  <h3>Sincronizar dispositivos</h3>
+  <p>Conecte <b>primeiro o computador</b> (onde estão seus dados) e depois o celular, com o mesmo login.</p>
+  <div id="bcs-form">
+    <label for="bcs-url">URL do projeto Supabase</label><input id="bcs-url" placeholder="https://xxxx.supabase.co" autocapitalize="off">
+    <label for="bcs-key">Chave pública (publishable ou anon)</label><input id="bcs-key" autocapitalize="off" autocomplete="off">
+    <label for="bcs-email">E-mail</label><input id="bcs-email" type="email" autocomplete="username">
+    <label for="bcs-pass">Senha</label><input id="bcs-pass" type="password" autocomplete="current-password">
+    <button class="p" id="bcs-login">Conectar</button>
+  </div>
+  <div id="bcs-on">
+    <button class="p" id="bcs-now">Sincronizar agora</button>
+    <button id="bcs-link">Copiar link para o celular</button>
+    <button id="bcs-off">Desconectar</button>
+  </div>
+  <button id="bcs-close">Fechar</button>
+  <div id="bcs-status" role="status"></div>
+</div></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const get=k=>localStorage.getItem(k);
+const json=s=>{try{return JSON.parse(s)}catch(e){return undefined}};
+// ficam só no aparelho: login do Google, wallpaper, tema e "ocultar valores"
+const synced=k=>/^(walker_|wbrain_)/.test(k)&&!/^(wbrain_gcal_|walker_dashbg_)/.test(k)&&!/^walker_(dark|values_hidden|conta_hidden)$/.test(k);
+const cfg=()=>json(get('bcsync_cfg'))||{url:'',key:''};
+const ses=()=>json(get('bcsync_ses'));
+const localKeys=()=>Object.keys(localStorage).filter(synced);
+let running=false,again=false,msg='',err='',lastPull=0,pointer=false,needReload=false;
+
+/* ── onde guardamos a última versão sincronizada (para juntar alterações) ── */
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('bcsync_db',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');
+  o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>no(t.error)}})}
+const loadBase=()=>idb('readonly',s=>s.get('base'));
+const saveBase=b=>idb('readwrite',s=>s.put(b,'base'));
+
+/* ── Supabase (REST) ── */
+async function auth(type,body){
+  const c=cfg(),r=await fetch(c.url+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error_description||j.msg||'Falha no login ('+r.status+')');e.status=r.status;throw e}
+  localStorage.setItem('bcsync_ses',JSON.stringify({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,email:j.user.email}));
+}
+async function api(path,opt={}){
+  let s=ses();if(Date.now()>s.exp-60000){await auth('refresh_token',{refresh_token:s.rt});s=ses()}
+  const c=cfg(),r=await fetch(c.url+'/rest/v1/bc_sync'+path,{method:opt.method||'GET',body:opt.body&&JSON.stringify(opt.body),cache:'no-store',
+    headers:{apikey:c.key,Authorization:'Bearer '+s.at,'Content-Type':'application/json',Prefer:'return=representation'}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));const e=new Error(j.message||'Erro '+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+async function remoteIndex(){let all=[],off=0,page;do{page=await api('?select=k,rev&order=k&limit=500&offset='+off);all=all.concat(page);off+=500}while(page.length===500);return all}
+async function remoteValues(keys){const out={};for(let i=0;i<keys.length;i+=20){
+  const list=keys.slice(i,i+20).map(k=>'"'+k.replace(/["\\]/g,'\\$&')+'"').join(',');
+  (await api('?select=k,v,rev&k=in.('+encodeURIComponent(list)+')')).forEach(x=>out[x.k]=x)}return out}
+
+/* ── junta alterações feitas nos dois aparelhos ── */
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const idOf=x=>isObj(x)?(x.id!=null?'i'+x.id:x.name!=null?'n'+x.name:null):null;
+const keyed=a=>Array.isArray(a)&&a.every(x=>idOf(x)!==null)&&new Set(a.map(idOf)).size===a.length;
+function merge(b,l,r){
+  if(same(l,r))return l;if(same(l,b))return r;if(same(r,b))return l;
+  if(keyed(l)&&keyed(r)){
+    const map=a=>new Map((keyed(a)?a:[]).map(x=>[idOf(x),x])),B=map(b),L=map(l),R=map(r),out=[];
+    const take=id=>{const bb=B.get(id),ll=L.get(id),rr=R.get(id);
+      if(ll!==undefined&&rr!==undefined)return merge(bb,ll,rr);
+      const x=ll!==undefined?ll:rr;
+      return bb!==undefined&&same(bb,x)?undefined:x}; // apagado num lado e intocado no outro = apagado
+    l.forEach(x=>{const v=take(idOf(x));if(v!==undefined)out.push(v)});
+    r.forEach((x,i)=>{const id=idOf(x);if(L.has(id))return;const v=take(id);if(v!==undefined)out.splice(Math.min(i,out.length),0,v)});
+    return out;
+  }
+  if(isObj(l)&&isObj(r)){
+    const o={},bb=isObj(b)?b:{};
+    new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{const v=merge(bb[k],l[k],r[k]);if(v!==undefined)o[k]=v});
+    return o;
+  }
+  return l; // mesmo campo alterado nos dois: vale o deste aparelho
+}
+function mergeStr(b,l,r){
+  if(l===r)return l;if(l===b)return r;if(r===b)return l;
+  if(l===null)return r;if(r===null)return l;
+  const L=json(l),R=json(r);
+  if(L===undefined||R===undefined||typeof L!=='object')return l;
+  return JSON.stringify(merge(b==null?undefined:json(b),L,R));
+}
+
+/* não recarrega a tela no meio de uma digitação, janela aberta ou arraste */
+function userBusy(){
+  const a=document.activeElement;
+  if(pointer||(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))))return true;
+  return [...document.querySelectorAll('[class*="overlay"],[id$="modal"]')].some(e=>{
+    const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&+s.opacity>0.05&&e.getBoundingClientRect().height>0&&s.pointerEvents!=='none'});
+}
+function reload(){
+  const p=document.querySelector('.page.active');
+  if(p)sessionStorage.setItem('bcsync_page',p.id.slice(5));
+  location.reload();
+}
+
+/* primeira conexão deste aparelho */
+async function firstLink(who){
+  const idx=await remoteIndex();
+  if(!idx.length){
+    if(!confirm('A nuvem está vazia. Usar os dados DESTE aparelho como base?\n\nSe seus dados estão no computador, toque em Cancelar e conecte o computador primeiro.'))return null;
+    return{who,k:{}};
+  }
+  if(!confirm('Já existem dados na nuvem. Eles vão SUBSTITUIR os dados deste aparelho.\n\nUm backup deste aparelho será baixado antes. Continuar?'))return null;
+  if(typeof exportData==='function')exportData();
+  const vals=await remoteValues(idx.map(x=>x.k)),base={who,k:{}};
+  localKeys().forEach(k=>{if(!vals[k]||vals[k].v===null)localStorage.removeItem(k)});
+  for(const k in vals){const x=vals[k];if(!synced(k))continue;if(x.v!==null)localStorage.setItem(k,x.v);base.k[k]={v:x.v,rev:x.rev}}
+  needReload=true;
+  return base;
+}
+
+async function cycle(){
+  const s=ses();if(!s)return;
+  const who=cfg().url+'|'+s.uid;
+  let base=await loadBase();
+  if(!base||base.who!==who||get('bcsync_linked')!==who){
+    base=await firstLink(who);
+    if(!base){logout();msg='Conexão cancelada';return}
+    await saveBase(base);localStorage.setItem('bcsync_linked',who);
+    if(needReload){setTimeout(reload,600);return}
+  }
+  const idx=await remoteIndex();lastPull=Date.now();
+  const rev=new Map(idx.map(x=>[x.k,x.rev]));
+  const changed=idx.filter(x=>synced(x.k)&&(!base.k[x.k]||base.k[x.k].rev!==x.rev)).map(x=>x.k);
+  const vals=changed.length?await remoteValues(changed):{};
+  const plan=[];
+  for(const k of new Set([...localKeys(),...Object.keys(base.k),...changed])){
+    const b=base.k[k],bv=b?b.v:null,l=get(k),x=vals[k],r=x?x.v:bv;
+    const m=mergeStr(bv,l,r),cur=x?x.rev:(rev.get(k)||0);
+    if(!x&&m===bv&&l===bv)continue;
+    plan.push({k,l,m,push:m!==r||(!cur&&m!==null),cur});
+  }
+  if(plan.some(p=>p.m!==p.l)&&userBusy()){msg='Há novidades: aplico assim que você terminar de editar';return}
+  let applied=false;
+  try{
+    for(const p of plan){
+      let n=p.cur;
+      if(p.push){
+        let rows;
+        try{
+          rows=p.cur?await api('?k=eq.'+encodeURIComponent(p.k)+'&rev=eq.'+p.cur,{method:'PATCH',body:{v:p.m,rev:p.cur+1}})
+                    :await api('',{method:'POST',body:{k:p.k,v:p.m,rev:1}});
+        }catch(e){if(e.status===409){again=true;continue}throw e}
+        if(!rows.length){again=true;continue} // outro aparelho gravou antes: junta de novo
+        n=rows[0].rev;
+      }
+      if(p.m!==p.l){
+        if(get(p.k)!==p.l){again=true;continue}
+        if(p.m===null)localStorage.removeItem(p.k);else localStorage.setItem(p.k,p.m);
+        applied=true;
+      }
+      base.k[p.k]={v:p.m,rev:n};
+    }
+  }finally{
+    await saveBase(base);
+    if(applied)reload(); // recarrega na hora para a tela não regravar dados antigos
+  }
+  msg='Sincronizado às '+new Date().toLocaleTimeString('pt-BR');
+}
+async function sync(){
+  if(running||needReload||!ses())return;
+  running=true;paint();
+  const run=async()=>{try{await cycle();err=''}catch(e){
+    err=e.name==='QuotaExceededError'?'Sem espaço neste navegador para receber os dados':e.message==='Failed to fetch'?'Sem conexão com o Supabase':e.message}};
+  if(navigator.locks)await navigator.locks.request('bcsync',run);else await run();
+  running=false;paint();
+  if(again){again=false;setTimeout(sync,800)}
+}
+async function dirty(){const b=await loadBase();if(!b)return true;
+  return localKeys().some(k=>!b.k[k]||b.k[k].v!==get(k))||Object.keys(b.k).some(k=>b.k[k].v!==null&&get(k)===null)}
+
+function logout(){['bcsync_ses','bcsync_linked'].forEach(k=>localStorage.removeItem(k))}
+function paint(){
+  const on=!!ses();
+  $('bcs-form').style.display=on?'none':'';$('bcs-on').style.display=on?'':'none';
+  $('bcs-dot').style.background=err?'#e04a3c':on?(running?'#d9a21b':'#2fa65a'):'#aaa';
+  $('bcs-status').textContent=err?'Erro: '+err:on?ses().email+' · '+(msg||'conectado'):msg;
+}
+function open(){const c=cfg();$('bcs-url').value=c.url;$('bcs-key').value=c.key;paint();$('bcs-modal').classList.add('open')}
+const isSecret=k=>{if(/^sb_secret_/.test(k))return true;try{return JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='service_role'}catch(e){return false}};
+
+const row=document.querySelector('.sidebar-footer-row');
+const btn=document.createElement('button');btn.id='bcs-btn';btn.title='Sincronizar dispositivos';btn.setAttribute('aria-label',btn.title);
+btn.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/></svg><span id="bcs-dot"></span>';
+btn.onclick=open;row.appendChild(btn);
+
+$('bcs-close').onclick=()=>$('bcs-modal').classList.remove('open');
+$('bcs-login').onclick=async()=>{
+  const url=$('bcs-url').value.trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,''),key=$('bcs-key').value.trim();
+  err='';msg='';
+  if(!/^https:\/\//.test(url)||!key){err='Preencha a URL (https) e a chave pública';return paint()}
+  if(isSecret(key)){err='Essa é a chave SECRETA. Use a publishable/anon e troque a secreta no Supabase';return paint()}
+  localStorage.setItem('bcsync_cfg',JSON.stringify({url,key}));
+  msg='Conectando…';paint();
+  try{await auth('password',{email:$('bcs-email').value.trim(),password:$('bcs-pass').value});$('bcs-pass').value='';msg='';sync()}
+  catch(e){msg='';err=e.message==='Failed to fetch'?'Não consegui acessar essa URL':e.message;paint()}
+};
+$('bcs-now').onclick=()=>{if(document.activeElement)document.activeElement.blur();$('bcs-modal').classList.remove('open');sync().then(()=>window.showToast&&showToast(err?'⚠ '+err:'✓ '+(msg||'Sincronizado')))};
+$('bcs-link').onclick=()=>{
+  const link=location.origin+location.pathname+'#bcsync='+btoa(JSON.stringify(cfg()));
+  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>{msg='Link copiado. Envie para você mesmo e abra no celular';paint()}).catch(()=>prompt('Copie o link:',link));
+};
+$('bcs-off').onclick=()=>{logout();msg='Desconectado (os dados continuam neste aparelho)';err='';paint()};
+
+addEventListener('pointerdown',()=>pointer=true,true);
+['pointerup','pointercancel','blur'].forEach(ev=>addEventListener(ev,()=>pointer=false,true));
+addEventListener('storage',e=>{if(e.key&&synced(e.key)&&ses()){const t=setInterval(()=>{if(!userBusy()){clearInterval(t);reload()}},500)}});
+setInterval(()=>{if(!ses()||running||document.hidden)return;dirty().then(d=>{if(d||Date.now()-lastPull>15000)sync()})},4000);
+document.addEventListener('visibilitychange',()=>{if(ses())sync()});
+addEventListener('online',sync);
+
+addEventListener('load',()=>{
+  const m=location.hash.match(/^#bcsync=(.+)$/);
+  if(m){const c=json(atob(m[1]));history.replaceState(null,'',location.pathname+location.search);
+    if(c&&/^https:\/\//.test(c.url)&&!isSecret(c.key)&&!ses()&&confirm('Configurar a sincronização com '+c.url+' ?\nSó aceite se este link foi gerado por você.')){localStorage.setItem('bcsync_cfg',JSON.stringify(c));open()}}
+  const p=sessionStorage.getItem('bcsync_page');sessionStorage.removeItem('bcsync_page');
+  if(p&&p!=='dashboard'&&$('page-'+p))showPage(p,[...document.querySelectorAll('.nav-item')].find(b=>(b.getAttribute('onclick')||'').includes("'"+p+"'"))||null);
+  paint();setTimeout(sync,700);
+});
 })();
 </script>
 </body>
