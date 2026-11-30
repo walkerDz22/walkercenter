@@ -5366,23 +5366,21 @@ function switchCfgTab(tab, btn) {
 
 // ─── DATA MANAGEMENT ──────────────────────────────────────────
 function exportData() {
-  const data = {
-    transactions: JSON.parse(localStorage.getItem('walker_tx') || '[]'),
-    receitas: JSON.parse(localStorage.getItem('walker_receitas') || '[]'),
-    metas: JSON.parse(localStorage.getItem('walker_metas') || '[]'),
-    agendamentos: JSON.parse(localStorage.getItem('walker_agend') || '[]'),
-    budgets: JSON.parse(localStorage.getItem('walker_budgets') || '{}'),
-    prompts: JSON.parse(localStorage.getItem('walker_prompts') || '[]'),
-    exportedAt: new Date().toISOString(),
-  };
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  // Exporta TUDO que o app guarda (PJ, streamings, notas, tarefas, projetos, calendário, comprovantes, etc.)
+  const ls = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (/^(walker_|wbrain_)/.test(k) && !/^(wbrain_gcal_|walker_dashbg_)/.test(k)) ls[k] = localStorage.getItem(k);
+  }
+  const data = { app: 'walker-brain', version: 2, exportedAt: new Date().toISOString(), ls };
+  const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
   a.download = 'walker-backup-' + new Date().toLocaleDateString('pt-BR').replace(/\//g,'-') + '.json';
   a.click();
   URL.revokeObjectURL(url);
-  showToast('✓ Dados exportados!');
+  showToast('✓ Dados exportados! (' + Object.keys(ls).length + ' itens)');
 }
 
 function importData(input) {
@@ -5393,11 +5391,26 @@ function importData(input) {
     try {
       const data = JSON.parse(e.target.result);
       if (!confirm('Isso vai substituir todos os dados atuais. Continuar?')) return;
+      // Backup novo (v2): restaura todas as chaves
+      if (data.ls && typeof data.ls === 'object') {
+        Object.keys(data.ls).forEach(k => {
+          if (/^(walker_|wbrain_)/.test(k) && typeof data.ls[k] === 'string') {
+            try { localStorage.setItem(k, data.ls[k]); } catch(e) { console.warn('Falha ao restaurar', k, e); }
+          }
+        });
+        showToast('✓ Dados importados!');
+        setTimeout(() => location.reload(), 800);
+        return;
+      }
+      // Backup antigo (v1): compatibilidade
       if (data.transactions) localStorage.setItem('walker_tx', JSON.stringify(data.transactions));
       if (data.receitas) localStorage.setItem('walker_receitas', JSON.stringify(data.receitas));
       if (data.metas) localStorage.setItem('walker_metas', JSON.stringify(data.metas));
       if (data.prompts) localStorage.setItem('walker_prompts', JSON.stringify(data.prompts));
       if (data.agendamentos) localStorage.setItem('walker_agend', JSON.stringify(data.agendamentos));
+      if (data.pj) localStorage.setItem('walker_contapj_v1', JSON.stringify(data.pj));
+      if (data.streamings) localStorage.setItem('walker_streamings', JSON.stringify(data.streamings));
+      if (data.notas) localStorage.setItem('walker_notas', JSON.stringify(data.notas));
 
       // Sync CATS with all categories found in transactions + budgets
       if (data.budgets || data.transactions) {
