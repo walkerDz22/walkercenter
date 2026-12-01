@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="theme-color" content="#e5e5e2">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Walker — Brain center</title>
 <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=Sora:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
@@ -2845,15 +2845,15 @@ body.dark .pj-seg__thumb { background: var(--pj-solid-2); }
 <style>
 html.wl-locked body>*:not(#wl-gate){visibility:hidden!important}
 html.wl-locked body{overflow:hidden}
-#wl-gate{position:fixed;inset:0;z-index:2147483647;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;background:#f5f4f0;color:#0a0a0a;font-family:'Sora',sans-serif}
+#wl-gate{position:fixed;inset:0;z-index:2147483647;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:16px;background:#fff;font-family:'Sora',sans-serif}
 #wl-gate.open{display:flex}
-#wl-gate form{width:100%;max-width:360px;margin:auto;background:#fff;border:1px solid #dedcda;border-radius:18px;padding:28px 24px;display:flex;flex-direction:column;gap:10px}
-#wl-gate h2{font-size:20px}
-#wl-gate p,#wl-gate small{font-size:12.5px;line-height:1.5;color:#6a6967}
-#wl-msg{min-height:18px;color:#b83a2a!important}
-#wl-gbtn{display:flex;justify-content:center}
+#wl-btn{width:100%;max-width:390px;height:64px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #dadce0;border-radius:12px;cursor:pointer}
+#wl-btn:hover{background:#f8f9fa}
+#wl-btn:focus-visible{outline:2px solid #4285f4;outline-offset:2px}
+#wl-btn img{width:30px;height:30px}
+#wl-msg{font-size:12.5px;line-height:1.5;color:#b83a2a;text-align:center;max-width:390px;min-height:18px;position:absolute;top:calc(50% + 46px)}
 </style>
-<div id="wl-gate" role="dialog" aria-modal="true" aria-labelledby="wl-title"></div>
+<div id="wl-gate" role="dialog" aria-modal="true" aria-label="Login"></div>
 <script>
 (function(){
 /* ▼▼▼ PREENCHA ESTAS DUAS LINHAS ▼▼▼ */
@@ -2868,46 +2868,45 @@ const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 let locked=true, last=Date.now();
 
 const msg=t=>{const m=$('wl-msg');if(m)m.textContent=t};
-function show(html){
-  locked=true;root.classList.add('wl-locked');gate.innerHTML='<form novalidate>'+html+'<p id="wl-msg" role="alert"></p></form>';
-  gate.classList.add('open');gate.querySelector('form').onsubmit=e=>e.preventDefault();
-  if(document.activeElement&&!gate.contains(document.activeElement))document.activeElement.blur();
-}
+const ss=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);v===null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){return null}};
 function unlock(){
-  locked=false;last=Date.now();
+  locked=false;ss('wl_open',String(last));
   gate.classList.remove('open');gate.innerHTML='';root.classList.remove('wl-locked');
   dispatchEvent(new Event('resize'));
 }
 
 function login(){
-  const head='<h2 id="wl-title">Walker — bloqueado</h2>';
-  if(CLIENT_ID.startsWith('COLE_')||EMAILS[0].startsWith('COLE_'))return show(head+'<p>Falta configurar: preencha CLIENT_ID e EMAILS no início do index.html.</p>');
-  if(!/^https?:$/.test(location.protocol))return show(head+'<p>O login do Google não funciona com o arquivo aberto direto do computador. Acesse pelo endereço https do app.</p>');
-  show(head+'<p>Entre com sua conta Google para continuar.</p><div id="wl-gbtn"></div>');
-  googleButton($('wl-gbtn'),CLIENT_ID,p=>{
-    if(!EMAILS.some(e=>e.trim().toLowerCase()===p.email.toLowerCase()))return msg('Esta conta Google não tem acesso.');
-    google.accounts.id.disableAutoSelect();unlock();
-  });
+  locked=true;ss('wl_open',null);root.classList.add('wl-locked');
+  gate.innerHTML='<button type="button" id="wl-btn" aria-label="Entrar com o Google" title="Entrar com o Google"><img alt="" src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0idXRmLTgiPz48IS0tIFVwbG9hZGVkIHRvOiBTVkcgUmVwbywgd3d3LnN2Z3JlcG8uY29tLCBHZW5lcmF0b3I6IFNWRyBSZXBvIE1peGVyIFRvb2xzIC0tPgo8c3ZnIHdpZHRoPSI4MDBweCIgaGVpZ2h0PSI4MDBweCIgdmlld0JveD0iLTMgMCAyNjIgMjYyIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHByZXNlcnZlQXNwZWN0UmF0aW89InhNaWRZTWlkIj48cGF0aCBkPSJNMjU1Ljg3OCAxMzMuNDUxYzAtMTAuNzM0LS44NzEtMTguNTY3LTIuNzU2LTI2LjY5SDEzMC41NXY0OC40NDhoNzEuOTQ3Yy0xLjQ1IDEyLjA0LTkuMjgzIDMwLjE3Mi0yNi42OSA0Mi4zNTZsLS4yNDQgMS42MjIgMzguNzU1IDMwLjAyMyAyLjY4NS4yNjhjMjQuNjU5LTIyLjc3NCAzOC44NzUtNTYuMjgyIDM4Ljg3NS05Ni4wMjciIGZpbGw9IiM0Mjg1RjQiLz48cGF0aCBkPSJNMTMwLjU1IDI2MS4xYzM1LjI0OCAwIDY0LjgzOS0xMS42MDUgODYuNDUzLTMxLjYyMmwtNDEuMTk2LTMxLjkxM2MtMTEuMDI0IDcuNjg4LTI1LjgyIDEzLjA1NS00NS4yNTcgMTMuMDU1LTM0LjUyMyAwLTYzLjgyNC0yMi43NzMtNzQuMjY5LTU0LjI1bC0xLjUzMS4xMy00MC4yOTggMzEuMTg3LS41MjcgMS40NjVDMzUuMzkzIDIzMS43OTggNzkuNDkgMjYxLjEgMTMwLjU1IDI2MS4xIiBmaWxsPSIjMzRBODUzIi8+PHBhdGggZD0iTTU2LjI4MSAxNTYuMzdjLTIuNzU2LTguMTIzLTQuMzUxLTE2LjgyNy00LjM1MS0yNS44MiAwLTguOTk0IDEuNTk1LTE3LjY5NyA0LjIwNi0yNS44MmwtLjA3My0xLjczTDE1LjI2IDcxLjMxMmwtMS4zMzUuNjM1QzUuMDc3IDg5LjY0NCAwIDEwOS41MTcgMCAxMzAuNTVzNS4wNzcgNDAuOTA1IDEzLjkyNSA1OC42MDJsNDIuMzU2LTMyLjc4MiIgZmlsbD0iI0ZCQkMwNSIvPjxwYXRoIGQ9Ik0xMzAuNTUgNTAuNDc5YzI0LjUxNCAwIDQxLjA1IDEwLjU4OSA1MC40NzkgMTkuNDM4bDM2Ljg0NC0zNS45NzRDMTk1LjI0NSAxMi45MSAxNjUuNzk4IDAgMTMwLjU1IDAgNzkuNDkgMCAzNS4zOTMgMjkuMzAxIDEzLjkyNSA3MS45NDdsNDIuMjExIDMyLjc4M2MxMC41OS0zMS40NzcgMzkuODkxLTU0LjI1MSA3NC40MTQtNTQuMjUxIiBmaWxsPSIjRUI0MzM1Ii8+PC9zdmc+"></button><p id="wl-msg" role="alert"></p>';
+  gate.classList.add('open');
+  if(document.activeElement&&!gate.contains(document.activeElement))document.activeElement.blur();
+  if(!/^https?:$/.test(location.protocol))return msg('Abra pelo endereço https do app.');
+  loadGis().catch(()=>msg('Não foi possível carregar o Google. Verifique a internet e recarregue.'));
+  $('wl-btn').onclick=signIn;
 }
 
 /* ── Google ── */
+let gis=null, client=null;
 function loadGis(){
-  if(window.google&&google.accounts&&google.accounts.id)return Promise.resolve();
-  return new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=no;document.head.appendChild(s)});
+  if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();
+  return gis||(gis=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.onload=ok;s.onerror=()=>{gis=null;s.remove();no()};document.head.appendChild(s)}));
 }
-function googleButton(el,cid,done){
-  const nonce=b64(crypto.getRandomValues(new Uint8Array(16)));
-  loadGis().then(()=>{
-    google.accounts.id.initialize({client_id:cid,nonce,auto_select:false,callback:r=>{
+function signIn(){
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis().catch(()=>{});return msg('Carregando o Google, clique novamente.')}
+  msg('');
+  client=client||google.accounts.oauth2.initTokenClient({client_id:CLIENT_ID,scope:'openid email profile',
+    callback:async r=>{
       try{
-        const s=r.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');
-        const p=JSON.parse(new TextDecoder().decode(unb64(s)));
-        if(p.aud!==cid||p.nonce!==nonce||!p.email_verified||p.exp*1000<Date.now()||!/^(https:\/\/)?accounts\.google\.com$/.test(p.iss))throw 0;
-        done(p);
+        if(r.error)throw 0;
+        const res=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+r.access_token}});
+        if(!res.ok)throw 0;
+        const p=await res.json();
+        if(!p.email_verified||!EMAILS.some(e=>e.toLowerCase()===String(p.email).toLowerCase()))return msg('Esta conta Google não tem acesso.');
+        last=Date.now();unlock();
       }catch(e){msg('Não foi possível validar o login do Google.')}
-    }});
-    google.accounts.id.renderButton(el,{theme:'outline',size:'large',width:280,locale:'pt-BR'});
-  }).catch(()=>msg('Não foi possível carregar o Google. Verifique a internet e recarregue.'));
+    },
+    error_callback:e=>msg(e&&e.type==='popup_failed_to_open'?'O navegador bloqueou a janela do Google. Libere os pop-ups.':'Login não concluído.')});
+  client.requestAccessToken({prompt:'select_account'});
 }
 
 /* ── Bloqueio ── */
@@ -2933,10 +2932,12 @@ addEventListener('DOMContentLoaded',()=>{
   add('Bloquear','<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',()=>{try{localStorage.setItem('wl_lock',Date.now())}catch(e){}lock()});
 });
 
-login();
+/* a sincronização recarrega a página sozinha: nesse caso mantém quem já tinha entrado */
+const prev=Number(ss('wl_open'));
+if(prev&&ss('bcsync_page')!==null&&Date.now()-prev<IDLE_MS){last=prev;unlock()}else login();
+addEventListener('pagehide',()=>{if(!locked)ss('wl_open',String(last))});
 })();
 </script>
-
 
 <!-- MODAL: Novo Gasto -->
 <div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
@@ -9930,6 +9931,343 @@ setInterval(()=>{if(connected()&&tok&&Date.now()<exp-60000)sync(false)},300000);
   }
   const rd=window.renderDashboard;window.renderDashboard=function(){const r=rd.apply(this,arguments);render();return r};
   window.bcProjRender=render;addEventListener('load',()=>{render();setTimeout(render,1800)});
+})();
+</script>
+<style>
+#bc-burger,#bc-scrim{display:none}
+#bc-burger{position:fixed;top:calc(10px + env(safe-area-inset-top));right:14px;width:44px;height:44px;border:0;border-radius:14px;background:var(--surface,#fff);color:var(--black,#111);
+  align-items:center;justify-content:center;cursor:pointer;z-index:190;box-shadow:0 2px 12px rgba(0,0,0,.18);-webkit-tap-highlight-color:transparent}
+#bc-burger svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+#bc-burger .x{display:none}body.bc-menu-open #bc-burger .x{display:block}body.bc-menu-open #bc-burger .b{display:none}
+#bc-scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:170}
+@media (min-width:761px) and (min-height:501px){#bc-burger,#bc-scrim{display:none!important}}
+</style>
+<button id="bc-burger" aria-label="Menu" aria-expanded="false"><svg class="b" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+<div id="bc-scrim"></div>
+<script>
+(function(){
+  const b=document.getElementById('bc-burger'),sc=document.getElementById('bc-scrim');
+  const set=o=>{document.body.classList.toggle('bc-menu-open',o);b.setAttribute('aria-expanded',o)};
+  b.addEventListener('click',()=>set(!document.body.classList.contains('bc-menu-open')));
+  sc.addEventListener('click',()=>set(false));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')set(false)});
+  document.addEventListener('click',e=>{if(e.target.closest('.sidebar .nav-item,.sidebar .btn-quickadd'))set(false)},true);
+})();
+</script>
+<style id="bc-mobile">
+/* ══ VERSÃO CELULAR: nada aqui vale para o PC ══ */
+@media (max-width:760px), (max-height:500px) and (pointer:coarse) {
+  :root{--sidebar:0px}
+  html,body{overflow-x:hidden}
+  /* menu em gaveta: abre pelo botão de 3 tracinhos, no canto superior direito */
+  .sidebar{position:fixed!important;top:0!important;bottom:0!important;left:auto!important;right:-340px!important;width:min(84vw,310px)!important;height:auto!important;
+    display:flex!important;flex-direction:column!important;align-items:stretch!important;gap:2px;
+    padding:calc(68px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom))!important;border-radius:24px 0 0 24px!important;
+    overflow-y:auto!important;overflow-x:hidden!important;z-index:180;background:var(--surface)!important;box-shadow:-10px 0 40px rgba(0,0,0,.22)!important;
+    transform:none!important;backdrop-filter:none!important;animation:none!important;transition:right .28s ease!important;visibility:hidden}
+  body.bc-menu-open .sidebar{right:0!important;visibility:visible}
+  .logo-wrap{display:none!important}
+  .sidebar .nav-section-label{display:block!important;padding:14px 8px 6px!important}
+  .sidebar .sidebar-nav-sep{display:block!important}
+  .sidebar .nav-item,.sidebar .nav-item.active,body.dark .sidebar .nav-item.active{width:100%!important;min-height:46px;flex-direction:row!important;justify-content:flex-start!important;gap:12px!important;
+    padding:10px 14px!important;margin:0 0 2px!important;border-radius:14px!important;box-shadow:none!important;transform:none!important;animation:none!important}
+  .sidebar .nav-item span{display:block!important;font-size:14px!important;line-height:1.2;white-space:nowrap}
+  .sidebar .nav-item:hover{transform:none!important}
+  /* botão + flutuante: círculo perfeito (a altura de 46px do PC deixava oval) */
+  .sidebar .btn-quickadd{position:fixed!important;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;
+    border-radius:50%!important;display:flex;align-items:center;justify-content:center;margin:0!important;padding:0!important;box-shadow:0 6px 18px rgba(0,0,0,.3)!important;transform:none;z-index:170;visibility:visible}
+  .sidebar .btn-quickadd span:last-child{display:none!important}
+  body.bc-menu-open .sidebar .btn-quickadd{display:none!important}
+  .sidebar .sidebar-footer{margin:auto 0 0!important;padding:14px 0 0!important;border:0!important;flex:0 0 auto}
+  .sidebar .sidebar-footer-row{display:flex;flex-direction:row;flex-wrap:nowrap;gap:6px}
+  #bc-burger{display:flex}
+  body.bc-menu-open #bc-scrim{display:block}
+  .main{margin-left:0!important;width:100%;height:100vh;height:100dvh;padding:0 14px calc(96px + env(safe-area-inset-bottom))!important;overflow-x:hidden}
+  .main-topbar{padding:calc(12px + env(safe-area-inset-top)) 56px 6px 0!important;min-height:54px}
+  .greeting-card,.page-header{flex-wrap:wrap;gap:10px}
+  .greeting-card .greeting-title,.page-header-left h1{font-size:26px!important}
+  .page-header button,.greeting-card button{white-space:nowrap}
+  .page-header>div{flex-wrap:wrap}
+  .page .metrics-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important}
+  .page .metric-card{min-width:0;padding:14px!important}
+  .page .metric-value{font-size:20px!important;overflow-wrap:anywhere}
+  .page .two-col,.bc-wrap{grid-template-columns:minmax(0,1fr)!important}
+  .page .two-col>*,.bc-wrap>*{min-width:0}
+  .card-header{flex-wrap:wrap;gap:8px}
+  .card-header>div{flex-wrap:wrap;max-width:100%}
+  .cfg-tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .cfg-tabs>*{flex:0 0 auto}
+  #notas-grid,.pm-grid,.st-grid,.cw-cards,#kp-files-grid,#kp-notes-grid{grid-template-columns:minmax(0,1fr)!important}
+  .page table:not(.pj-table){display:block;overflow-x:auto;max-width:100%}
+  /* 16px evita o zoom automático do iPhone ao tocar num campo */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}
+  .modal-overlay .modal{width:calc(100vw - 20px)!important;max-width:calc(100vw - 20px)!important;max-height:88dvh;overflow-y:auto}
+  .cat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pj-kebab{opacity:1!important;pointer-events:auto!important}
+
+  /* calendário do painel (mini) */
+  .bc-mcal{grid-row:auto!important;padding:14px!important;border-radius:20px}
+  .bc-mg{gap:1px}
+  .bc-md{min-height:38px;padding:2px 0;border-radius:10px}
+  .bc-md .l{display:none!important}
+  .bc-md:has(.l)::after{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.8}
+
+  /* página Calendário / Planner */
+  .bc-card{padding:18px!important;border-radius:20px!important}
+  .bc-next{padding:18px!important;border-radius:20px!important}
+  .bc-stat{padding:14px!important;border-radius:16px!important}
+  .bc-li{padding:10px 4px}
+  .bc-empty{padding:10px 0}
+  .bc-bar{gap:8px}
+  .bc-title{min-width:0;font-size:17px}
+  .bc-seg button,.bc-pill{padding:0 10px;font-size:12px}
+  .bc-dow,.bc-grid{gap:3px}
+  .bc-dow span{font-size:9.5px;letter-spacing:0;padding:2px 0 6px}
+  .bc-cell{min-height:56px;padding:4px;border-radius:10px;gap:3px;align-items:center}
+  .bc-cell .bc-num{width:22px;height:22px;font-size:11px}
+  .bc-cell .bc-ev{font-size:0!important;width:6px;height:6px;min-height:0;padding:0!important;border-radius:50%!important;background:var(--black)!important;box-shadow:none!important;flex:none}
+  .bc-cell .bc-add{display:none}
+}
+</style>
+<!-- ══ SINCRONIZAÇÃO ENTRE DISPOSITIVOS (Supabase) ══ -->
+<style>
+#bcs-modal{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45);padding:12px}
+#bcs-modal.open{display:flex}
+#bcs-box{background:var(--surface,#fff);color:var(--black,#111);border-radius:20px;padding:20px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;font-family:var(--font,sans-serif)}
+#bcs-box h3{font-size:18px;margin-bottom:6px}
+#bcs-box p{font-size:12px;line-height:1.5;opacity:.7;margin-bottom:10px}
+#bcs-box label{display:block;font-size:11px;font-weight:600;margin:8px 0 4px}
+#bcs-box input{width:100%;padding:10px;border-radius:10px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:inherit;font-size:16px}
+#bcs-box button{margin:12px 8px 0 0;padding:10px 16px;border-radius:99px;border:1px solid rgba(128,128,128,.4);background:transparent;color:inherit;font:600 13px var(--font,sans-serif);cursor:pointer}
+#bcs-box button.p{background:var(--black,#111);color:var(--surface,#fff)}
+#bcs-status{margin-top:12px;font-size:12px;font-weight:600}
+#bcs-btn{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:50%;background:none;cursor:pointer;color:#b0afa8;flex:none}
+#bcs-dot{position:absolute;top:7px;right:7px;width:7px;height:7px;border-radius:50%;background:#aaa}
+</style>
+<div id="bcs-modal"><div id="bcs-box">
+  <h3>Sincronizar dispositivos</h3>
+  <p>Conecte <b>primeiro o computador</b> (onde estão seus dados) e depois o celular, com o mesmo login.</p>
+  <div id="bcs-form">
+    <label for="bcs-url">URL do projeto Supabase</label><input id="bcs-url" placeholder="https://xxxx.supabase.co" autocapitalize="off">
+    <label for="bcs-key">Chave pública (publishable ou anon)</label><input id="bcs-key" autocapitalize="off" autocomplete="off">
+    <label for="bcs-email">E-mail</label><input id="bcs-email" type="email" autocomplete="username">
+    <label for="bcs-pass">Senha</label><input id="bcs-pass" type="password" autocomplete="current-password">
+    <button class="p" id="bcs-login">Conectar</button>
+  </div>
+  <div id="bcs-on">
+    <button class="p" id="bcs-now">Sincronizar agora</button>
+    <button id="bcs-link">Copiar link para o celular</button>
+    <button id="bcs-off">Desconectar</button>
+  </div>
+  <button id="bcs-close">Fechar</button>
+  <div id="bcs-status" role="status"></div>
+</div></div>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const get=k=>localStorage.getItem(k);
+const json=s=>{try{return JSON.parse(s)}catch(e){return undefined}};
+// ficam só no aparelho: login do Google, wallpaper, tema e "ocultar valores"
+const synced=k=>/^(walker_|wbrain_)/.test(k)&&!/^(wbrain_gcal_|walker_dashbg_)/.test(k)&&!/^walker_(dark|values_hidden|conta_hidden)$/.test(k);
+const cfg=()=>json(get('bcsync_cfg'))||{url:'',key:''};
+const ses=()=>json(get('bcsync_ses'));
+const localKeys=()=>Object.keys(localStorage).filter(synced);
+let running=false,again=false,msg='',err='',lastPull=0,pointer=false,needReload=false;
+
+/* ── onde guardamos a última versão sincronizada (para juntar alterações) ── */
+function idb(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('bcsync_db',1);o.onupgradeneeded=()=>o.result.createObjectStore('s');
+  o.onerror=()=>no(o.error);o.onsuccess=()=>{const db=o.result,t=db.transaction('s',mode),r=fn(t.objectStore('s'));t.oncomplete=()=>{db.close();ok(r.result)};t.onerror=()=>no(t.error)}})}
+const loadBase=()=>idb('readonly',s=>s.get('base'));
+const saveBase=b=>idb('readwrite',s=>s.put(b,'base'));
+
+/* ── Supabase (REST) ── */
+async function auth(type,body){
+  const c=cfg(),r=await fetch(c.url+'/auth/v1/token?grant_type='+type,{method:'POST',headers:{apikey:c.key,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error(j.error_description||j.msg||'Falha no login ('+r.status+')');e.status=r.status;throw e}
+  localStorage.setItem('bcsync_ses',JSON.stringify({at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,uid:j.user.id,email:j.user.email}));
+}
+async function api(path,opt={}){
+  let s=ses();if(Date.now()>s.exp-60000){await auth('refresh_token',{refresh_token:s.rt});s=ses()}
+  const c=cfg(),r=await fetch(c.url+'/rest/v1/bc_sync'+path,{method:opt.method||'GET',body:opt.body&&JSON.stringify(opt.body),cache:'no-store',
+    headers:{apikey:c.key,Authorization:'Bearer '+s.at,'Content-Type':'application/json',Prefer:'return=representation'}});
+  if(!r.ok){const j=await r.json().catch(()=>({}));const e=new Error(j.message||'Erro '+r.status);e.status=r.status;throw e}
+  return r.json();
+}
+async function remoteIndex(){let all=[],off=0,page;do{page=await api('?select=k,rev&order=k&limit=500&offset='+off);all=all.concat(page);off+=500}while(page.length===500);return all}
+async function remoteValues(keys){const out={};for(let i=0;i<keys.length;i+=20){
+  const list=keys.slice(i,i+20).map(k=>'"'+k.replace(/["\\]/g,'\\$&')+'"').join(',');
+  (await api('?select=k,v,rev&k=in.('+encodeURIComponent(list)+')')).forEach(x=>out[x.k]=x)}return out}
+
+/* ── junta alterações feitas nos dois aparelhos ── */
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const isObj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const idOf=x=>isObj(x)?(x.id!=null?'i'+x.id:x.name!=null?'n'+x.name:null):null;
+const keyed=a=>Array.isArray(a)&&a.every(x=>idOf(x)!==null)&&new Set(a.map(idOf)).size===a.length;
+function merge(b,l,r){
+  if(same(l,r))return l;if(same(l,b))return r;if(same(r,b))return l;
+  if(keyed(l)&&keyed(r)){
+    const map=a=>new Map((keyed(a)?a:[]).map(x=>[idOf(x),x])),B=map(b),L=map(l),R=map(r),out=[];
+    const take=id=>{const bb=B.get(id),ll=L.get(id),rr=R.get(id);
+      if(ll!==undefined&&rr!==undefined)return merge(bb,ll,rr);
+      const x=ll!==undefined?ll:rr;
+      return bb!==undefined&&same(bb,x)?undefined:x}; // apagado num lado e intocado no outro = apagado
+    l.forEach(x=>{const v=take(idOf(x));if(v!==undefined)out.push(v)});
+    r.forEach((x,i)=>{const id=idOf(x);if(L.has(id))return;const v=take(id);if(v!==undefined)out.splice(Math.min(i,out.length),0,v)});
+    return out;
+  }
+  if(isObj(l)&&isObj(r)){
+    const o={},bb=isObj(b)?b:{};
+    new Set([...Object.keys(l),...Object.keys(r)]).forEach(k=>{const v=merge(bb[k],l[k],r[k]);if(v!==undefined)o[k]=v});
+    return o;
+  }
+  return l; // mesmo campo alterado nos dois: vale o deste aparelho
+}
+function mergeStr(b,l,r){
+  if(l===r)return l;if(l===b)return r;if(r===b)return l;
+  if(l===null)return r;if(r===null)return l;
+  const L=json(l),R=json(r);
+  if(L===undefined||R===undefined||typeof L!=='object')return l;
+  return JSON.stringify(merge(b==null?undefined:json(b),L,R));
+}
+
+/* não recarrega a tela no meio de uma digitação, janela aberta ou arraste */
+function userBusy(){
+  const a=document.activeElement;
+  if(pointer||(a&&(a.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))))return true;
+  return [...document.querySelectorAll('[class*="overlay"],[id$="modal"]')].some(e=>{
+    const s=getComputedStyle(e);return s.display!=='none'&&s.visibility!=='hidden'&&+s.opacity>0.05&&e.getBoundingClientRect().height>0&&s.pointerEvents!=='none'});
+}
+function reload(){
+  const p=document.querySelector('.page.active');
+  if(p)sessionStorage.setItem('bcsync_page',p.id.slice(5));
+  location.reload();
+}
+
+/* primeira conexão deste aparelho */
+async function firstLink(who){
+  const idx=await remoteIndex();
+  if(!idx.length){
+    if(!confirm('A nuvem está vazia. Usar os dados DESTE aparelho como base?\n\nSe seus dados estão no computador, toque em Cancelar e conecte o computador primeiro.'))return null;
+    return{who,k:{}};
+  }
+  if(!confirm('Já existem dados na nuvem. Eles vão SUBSTITUIR os dados deste aparelho.\n\nUm backup deste aparelho será baixado antes. Continuar?'))return null;
+  if(typeof exportData==='function')exportData();
+  const vals=await remoteValues(idx.map(x=>x.k)),base={who,k:{}};
+  localKeys().forEach(k=>{if(!vals[k]||vals[k].v===null)localStorage.removeItem(k)});
+  for(const k in vals){const x=vals[k];if(!synced(k))continue;if(x.v!==null)localStorage.setItem(k,x.v);base.k[k]={v:x.v,rev:x.rev}}
+  needReload=true;
+  return base;
+}
+
+async function cycle(){
+  const s=ses();if(!s)return;
+  const who=cfg().url+'|'+s.uid;
+  let base=await loadBase();
+  if(!base||base.who!==who||get('bcsync_linked')!==who){
+    base=await firstLink(who);
+    if(!base){logout();msg='Conexão cancelada';return}
+    await saveBase(base);localStorage.setItem('bcsync_linked',who);
+    if(needReload){setTimeout(reload,600);return}
+  }
+  const idx=await remoteIndex();lastPull=Date.now();
+  const rev=new Map(idx.map(x=>[x.k,x.rev]));
+  const changed=idx.filter(x=>synced(x.k)&&(!base.k[x.k]||base.k[x.k].rev!==x.rev)).map(x=>x.k);
+  const vals=changed.length?await remoteValues(changed):{};
+  const plan=[];
+  for(const k of new Set([...localKeys(),...Object.keys(base.k),...changed])){
+    const b=base.k[k],bv=b?b.v:null,l=get(k),x=vals[k],r=x?x.v:bv;
+    const m=mergeStr(bv,l,r),cur=x?x.rev:(rev.get(k)||0);
+    if(!x&&m===bv&&l===bv)continue;
+    plan.push({k,l,m,push:m!==r||(!cur&&m!==null),cur});
+  }
+  if(plan.some(p=>p.m!==p.l)&&userBusy()){msg='Há novidades: aplico assim que você terminar de editar';return}
+  let applied=false;
+  try{
+    for(const p of plan){
+      let n=p.cur;
+      if(p.push){
+        let rows;
+        try{
+          rows=p.cur?await api('?k=eq.'+encodeURIComponent(p.k)+'&rev=eq.'+p.cur,{method:'PATCH',body:{v:p.m,rev:p.cur+1}})
+                    :await api('',{method:'POST',body:{k:p.k,v:p.m,rev:1}});
+        }catch(e){if(e.status===409){again=true;continue}throw e}
+        if(!rows.length){again=true;continue} // outro aparelho gravou antes: junta de novo
+        n=rows[0].rev;
+      }
+      if(p.m!==p.l){
+        if(get(p.k)!==p.l){again=true;continue}
+        if(p.m===null)localStorage.removeItem(p.k);else localStorage.setItem(p.k,p.m);
+        applied=true;
+      }
+      base.k[p.k]={v:p.m,rev:n};
+    }
+  }finally{
+    await saveBase(base);
+    if(applied)reload(); // recarrega na hora para a tela não regravar dados antigos
+  }
+  msg='Sincronizado às '+new Date().toLocaleTimeString('pt-BR');
+}
+async function sync(){
+  if(running||needReload||!ses())return;
+  running=true;paint();
+  const run=async()=>{try{await cycle();err=''}catch(e){
+    err=e.name==='QuotaExceededError'?'Sem espaço neste navegador para receber os dados':e.message==='Failed to fetch'?'Sem conexão com o Supabase':e.message}};
+  if(navigator.locks)await navigator.locks.request('bcsync',run);else await run();
+  running=false;paint();
+  if(again){again=false;setTimeout(sync,800)}
+}
+async function dirty(){const b=await loadBase();if(!b)return true;
+  return localKeys().some(k=>!b.k[k]||b.k[k].v!==get(k))||Object.keys(b.k).some(k=>b.k[k].v!==null&&get(k)===null)}
+
+function logout(){['bcsync_ses','bcsync_linked'].forEach(k=>localStorage.removeItem(k))}
+function paint(){
+  const on=!!ses();
+  $('bcs-form').style.display=on?'none':'';$('bcs-on').style.display=on?'':'none';
+  $('bcs-dot').style.background=err?'#e04a3c':on?(running?'#d9a21b':'#2fa65a'):'#aaa';
+  $('bcs-status').textContent=err?'Erro: '+err:on?ses().email+' · '+(msg||'conectado'):msg;
+}
+function open(){const c=cfg();$('bcs-url').value=c.url;$('bcs-key').value=c.key;paint();$('bcs-modal').classList.add('open')}
+const isSecret=k=>{if(/^sb_secret_/.test(k))return true;try{return JSON.parse(atob(k.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).role==='service_role'}catch(e){return false}};
+
+const row=document.querySelector('.sidebar-footer-row');
+const btn=document.createElement('button');btn.id='bcs-btn';btn.title='Sincronizar dispositivos';btn.setAttribute('aria-label',btn.title);
+btn.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.3A8 8 0 109 20h9a5 5 0 000-10z"/></svg><span id="bcs-dot"></span>';
+btn.onclick=open;row.appendChild(btn);
+
+$('bcs-close').onclick=()=>$('bcs-modal').classList.remove('open');
+$('bcs-login').onclick=async()=>{
+  const url=$('bcs-url').value.trim().replace(/\/+$/,'').replace(/\/rest\/v1$/,''),key=$('bcs-key').value.trim();
+  err='';msg='';
+  if(!/^https:\/\//.test(url)||!key){err='Preencha a URL (https) e a chave pública';return paint()}
+  if(isSecret(key)){err='Essa é a chave SECRETA. Use a publishable/anon e troque a secreta no Supabase';return paint()}
+  localStorage.setItem('bcsync_cfg',JSON.stringify({url,key}));
+  msg='Conectando…';paint();
+  try{await auth('password',{email:$('bcs-email').value.trim(),password:$('bcs-pass').value});$('bcs-pass').value='';msg='';sync()}
+  catch(e){msg='';err=e.message==='Failed to fetch'?'Não consegui acessar essa URL':e.message;paint()}
+};
+$('bcs-now').onclick=()=>{if(document.activeElement)document.activeElement.blur();$('bcs-modal').classList.remove('open');sync().then(()=>window.showToast&&showToast(err?'⚠ '+err:'✓ '+(msg||'Sincronizado')))};
+$('bcs-link').onclick=()=>{
+  const link=location.origin+location.pathname+'#bcsync='+btoa(JSON.stringify(cfg()));
+  (navigator.clipboard?navigator.clipboard.writeText(link):Promise.reject()).then(()=>{msg='Link copiado. Envie para você mesmo e abra no celular';paint()}).catch(()=>prompt('Copie o link:',link));
+};
+$('bcs-off').onclick=()=>{logout();msg='Desconectado (os dados continuam neste aparelho)';err='';paint()};
+
+addEventListener('pointerdown',()=>pointer=true,true);
+['pointerup','pointercancel','blur'].forEach(ev=>addEventListener(ev,()=>pointer=false,true));
+addEventListener('storage',e=>{if(e.key&&synced(e.key)&&ses()){const t=setInterval(()=>{if(!userBusy()){clearInterval(t);reload()}},500)}});
+setInterval(()=>{if(!ses()||running||document.hidden)return;dirty().then(d=>{if(d||Date.now()-lastPull>15000)sync()})},4000);
+document.addEventListener('visibilitychange',()=>{if(ses())sync()});
+addEventListener('online',sync);
+
+addEventListener('load',()=>{
+  const m=location.hash.match(/^#bcsync=(.+)$/);
+  if(m){const c=json(atob(m[1]));history.replaceState(null,'',location.pathname+location.search);
+    if(c&&/^https:\/\//.test(c.url)&&!isSecret(c.key)&&!ses()&&confirm('Configurar a sincronização com '+c.url+' ?\nSó aceite se este link foi gerado por você.')){localStorage.setItem('bcsync_cfg',JSON.stringify(c));open()}}
+  const p=sessionStorage.getItem('bcsync_page');sessionStorage.removeItem('bcsync_page');
+  if(p&&p!=='dashboard'&&$('page-'+p))showPage(p,[...document.querySelectorAll('.nav-item')].find(b=>(b.getAttribute('onclick')||'').includes("'"+p+"'"))||null);
+  paint();setTimeout(sync,700);
+});
 })();
 </script>
 </body>
