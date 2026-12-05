@@ -10425,6 +10425,15 @@ body.dark .inv-h-ic { color:#6df0a1; } body.dark .inv-h-ic.down { color:#f08a80;
 
 @media (max-width: 1100px) { .inv-grid { grid-template-columns: minmax(0,1fr); } .inv-th { max-width: 520px; } }
 
+
+/* desktop: o histórico acompanha a altura do termômetro e rola por dentro */
+@media (min-width: 1101px) {
+  .inv-grid { align-items: stretch; }
+  .inv-side { grid-template-rows: auto minmax(0, 1fr); min-height: 0; contain: size; }
+  .inv-hist-card { display: flex; flex-direction: column; min-height: 0; }
+  .inv-hist-card .inv-hist { flex: 1; min-height: 0; max-height: none; align-content: start; }
+}
+
 /* ── celular ── */
 @media (max-width: 760px) {
   .inv-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-left:-2px; padding-bottom:2px; }
@@ -10620,7 +10629,7 @@ body.dark .inv-h-ic { color:#6df0a1; } body.dark .inv-h-ic.down { color:#f08a80;
             '<div class="inv-stat"><div class="k">' + (remaining > 0 ? 'Falta' : 'Meta') + '</div><div class="v">' + (remaining > 0 ? money(remaining) : 'Atingida') + '</div></div>' +
             '<div class="inv-stat"><div class="k">' + third[0] + '</div><div class="v">' + third[1] + '</div></div>' +
           '</div></div>' +
-          '<div class="card"><div class="inv-card-title">Histórico<small>' + g.entries.length + (g.entries.length === 1 ? ' lançamento' : ' lançamentos') + '</small></div><div class="inv-hist">' + hist + '</div></div>' +
+          '<div class="card inv-hist-card"><div class="inv-card-title">Histórico<small>' + g.entries.length + (g.entries.length === 1 ? ' lançamento' : ' lançamentos') + '</small></div><div class="inv-hist">' + hist + '</div></div>' +
         '</div>' +
       '</div>';
 
