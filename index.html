@@ -10836,7 +10836,7 @@ html.lq-on .sidebar .sidebar-footer { width: 100%; align-items: center; }
 html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
 
 /* camada da bolha (fica atrás dos ícones) */
-#lq-layer { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 0; }
+#lq-layer { position: absolute; left: 0; top: 0; width: 100%; height: 180px; pointer-events: none; z-index: 0; contain: layout paint style; will-change: transform; }
 #lq-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #lq-g { fill: var(--black); }
 #lq-probe-a, #lq-probe-b { position: absolute; width: 0; height: 0; visibility: hidden; }
@@ -10878,7 +10878,7 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
 
   var CFG = { magnification: 1.32, sigma: 58, blob: 44, colorReach: 30 };
   var on = false, raf = 0, last = 0, frameN = 0;
-  var layer, g, rects = [], probeA, probeB, inited = false;
+  var layer, flt, lastH = -1, lastW = -1, g, rects = [], probeA, probeB, inited = false;
   var sy = [], sx = [], show, itemSpr = new Map();
   var hovered = null, mouseY = null, tipCur = null;
   var cBlack = [10, 10, 10], cBg = [229, 229, 226];
@@ -10893,19 +10893,19 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
   function build() {
     layer = document.createElement('div'); layer.id = 'lq-layer'; layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML =
-      '<svg><defs><filter id="lq-goo" filterUnits="userSpaceOnUse" x="-60" y="-60" width="260" height="6000" color-interpolation-filters="sRGB">' +
-      '<feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>' +
+      '<svg><defs><filter id="lq-goo" filterUnits="userSpaceOnUse" x="-20" y="-20" width="120" height="220" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/>' +
       '<feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter></defs>' +
       '<g id="lq-g" filter="url(#lq-goo)"></g></svg><i id="lq-probe-a"></i><i id="lq-probe-b"></i>';
     sb.insertBefore(layer, sb.firstChild);
-    g = layer.querySelector('#lq-g'); probeA = layer.querySelector('#lq-probe-a'); probeB = layer.querySelector('#lq-probe-b');
+    flt = layer.querySelector('#lq-goo'); g = layer.querySelector('#lq-g'); probeA = layer.querySelector('#lq-probe-a'); probeB = layer.querySelector('#lq-probe-b');
     rects = [];
     [CFG.blob, CFG.blob - 4, CFG.blob - 10].forEach(function () {
       var r = document.createElementNS(NS, 'rect'); r.setAttribute('rx', 16); g.appendChild(r); rects.push(r);
     });
     // cabeça (rápida) + dois rastros (mais lentos): a goo junta tudo numa gota esticada
-    sy = [new Spring(0, 420, 31), new Spring(0, 230, 24), new Spring(0, 130, 18)];
-    sx = [new Spring(0, 420, 31), new Spring(0, 230, 24), new Spring(0, 130, 18)];
+    sy = [new Spring(0, 560, 36), new Spring(0, 360, 28), new Spring(0, 240, 23)];
+    sx = [new Spring(0, 560, 36), new Spring(0, 360, 28), new Spring(0, 240, 23)];
     show = new Spring(0, 220, 26);
     inited = false; readColors();
   }
@@ -10929,87 +10929,114 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
 
   function lerp(a, b, t) { return a + (b - a) * t; }
 
+  var MAXD = [0, 18, 34];   // o rastro nunca se afasta mais que isso da cabeça (a gota não se parte)
+
+  function near(sp, e, ve) { return Math.abs(sp.x - sp.t) < e && Math.abs(sp.v) < ve; }
+  function wake() { if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
+
   function frame(ts) {
+    raf = 0;
     if (!on) return;
-    raf = requestAnimationFrame(frame);
     var dt = Math.min(0.033, (ts - last) / 1000 || 0.016); last = ts; frameN++;
-    if (frameN % 40 === 1) readColors();
 
-    var list = items(), sr = sb.getBoundingClientRect();
-    var h = sb.scrollHeight; if (layer.style.height !== h + 'px') layer.style.height = h + 'px';
+    /* ── 1) LEITURAS (todas juntas, sem escrever no DOM no meio) ── */
+    var list = items(), n = list.length, sr = sb.getBoundingClientRect(), top = sb.scrollTop;
     var active = sb.querySelector('.nav-item.active');
-    var target = hovered || active;
-    var cy = [], cx = [];
-    list.forEach(function (el, i) {
-      var r = el.getBoundingClientRect();
-      cy[i] = r.top - sr.top + sb.scrollTop + r.height / 2;
+    var cy = new Array(n), cx = new Array(n), vy = new Array(n), r, i;
+    for (i = 0; i < n; i++) {
+      r = list[i].getBoundingClientRect();
+      cy[i] = r.top - sr.top + top + r.height / 2;
       cx[i] = r.left - sr.left + r.width / 2;
-    });
-    var ti = target ? list.indexOf(target) : -1;
+      vy[i] = r.top + r.height / 2;
+    }
+    if (frameN % 60 === 1) readColors();
 
+    /* ── 2) FÍSICA ── */
+    var target = hovered || active, ti = target ? list.indexOf(target) : -1, k, j;
     if (ti >= 0 && cy[ti] > 0) {
-      if (!inited) { for (var k = 0; k < 3; k++) { sy[k].snap(cy[ti]); sx[k].snap(cx[ti]); } inited = true; }
-      for (var j = 0; j < 3; j++) { sy[j].t = cy[ti]; sx[j].t = cx[ti]; }
+      if (!inited) { for (k = 0; k < 3; k++) { sy[k].snap(cy[ti]); sx[k].snap(cx[ti]); } inited = true; }
+      for (j = 0; j < 3; j++) { sy[j].t = cy[ti]; sx[j].t = cx[ti]; }
       show.t = 1;
     } else show.t = 0;
-
-    for (var s = 0; s < 3; s++) { sy[s].step(dt); sx[s].step(dt); }
+    for (k = 0; k < 3; k++) { sy[k].step(dt); sx[k].step(dt); }
     show.step(dt);
-
-    var sc = Math.max(0, Math.min(1.08, show.x));
-    var sizes = [CFG.blob, CFG.blob - 4, CFG.blob - 10];
-    for (var q = 0; q < 3; q++) {
-      var S = sizes[q] * sc, r = rects[q];
-      r.setAttribute('x', (sx[q].x - S / 2).toFixed(2));
-      r.setAttribute('y', (sy[q].x - S / 2).toFixed(2));
-      r.setAttribute('width', Math.max(0, S).toFixed(2)); r.setAttribute('height', Math.max(0, S).toFixed(2));
-      r.setAttribute('rx', Math.max(0, S * 0.36).toFixed(2));
+    for (k = 1; k < 3; k++) {
+      var d = sy[k].x - sy[0].x;
+      if (Math.abs(d) > MAXD[k]) sy[k].x = sy[0].x + (d < 0 ? -MAXD[k] : MAXD[k]);
+      sx[k].x = sx[0].x;
     }
+    var sc = Math.max(0, Math.min(1.08, show.x)), headY = sy[0].x;
 
-    // cor do ícone (inverte quando a bolha passa por baixo) + lupa perto do mouse
-    var headY = sy[0].x;
-    list.forEach(function (el, i) {
+    /* ── 3) ESCRITAS ── */
+    if (sr.width !== lastW) { lastW = sr.width; flt.setAttribute('width', Math.round(sr.width + 40)); }
+    var oy = headY - 90;
+    layer.style.transform = 'translate3d(0,' + oy.toFixed(2) + 'px,0)';
+    layer.style.visibility = sc < 0.01 ? 'hidden' : 'visible';
+    var sizes = [CFG.blob, CFG.blob - 4, CFG.blob - 10];
+    for (k = 0; k < 3; k++) {
+      var S = Math.max(0, sizes[k] * sc), rc = rects[k];
+      rc.setAttribute('x', (sx[k].x - S / 2).toFixed(1));
+      rc.setAttribute('y', (sy[k].x - oy - S / 2).toFixed(1));
+      rc.setAttribute('width', S.toFixed(1)); rc.setAttribute('height', S.toFixed(1));
+      rc.setAttribute('rx', (S * 0.36).toFixed(1));
+    }
+    var settled = true;
+    for (i = 0; i < n; i++) {
+      var el = list[i];
       var t = Math.max(0, 1 - Math.abs(headY - cy[i]) / CFG.colorReach) * Math.min(1, show.x);
       t = t * t * (3 - 2 * t);
-      var rr = Math.round(lerp(cBlack[0], cBg[0], t)), gg = Math.round(lerp(cBlack[1], cBg[1], t)), bb = Math.round(lerp(cBlack[2], cBg[2], t));
-      var al = lerp(0.52, 1, t).toFixed(3);
-      el.style.setProperty('color', 'rgba(' + rr + ',' + gg + ',' + bb + ',' + al + ')', 'important');
-
-      var sp = itemSpr.get(el); if (!sp) { sp = new Spring(1, 280, 22); itemSpr.set(el, sp); }
+      el.style.setProperty('color', 'rgba(' + Math.round(lerp(cBlack[0], cBg[0], t)) + ',' + Math.round(lerp(cBlack[1], cBg[1], t)) + ',' +
+        Math.round(lerp(cBlack[2], cBg[2], t)) + ',' + lerp(0.52, 1, t).toFixed(3) + ')', 'important');
+      var sp = itemSpr.get(el); if (!sp) { sp = new Spring(1, 300, 24); itemSpr.set(el, sp); }
       var want = 1;
-      if (mouseY !== null) {
-        var r2 = el.getBoundingClientRect(), d = mouseY - (r2.top + r2.height / 2);
-        want = 1 + (CFG.magnification - 1) * Math.exp(-Math.pow(d / CFG.sigma, 2));
-      }
+      if (mouseY !== null) { var dd = mouseY - vy[i]; want = 1 + (CFG.magnification - 1) * Math.exp(-Math.pow(dd / CFG.sigma, 2)); }
       sp.t = want; sp.step(dt);
-      var svg = el.querySelector('svg'); if (svg) svg.style.transform = 'scale(' + sp.x.toFixed(3) + ')';
-    });
+      var sv = el.firstElementChild; if (sv && sv.tagName === 'svg') sv.style.transform = 'scale(' + sp.x.toFixed(3) + ')';
+      if (!near(sp, 0.002, 0.02)) settled = false;
+    }
+    for (k = 0; k < 3; k++) if (!near(sy[k], 0.15, 2) || !near(sx[k], 0.15, 2)) settled = false;
+    if (!near(show, 0.002, 0.02)) settled = false;
+    if (settled) {            // tudo parado: encaixa exato e dorme até o próximo evento
+      for (k = 0; k < 3; k++) { sy[k].snap(sy[k].t); sx[k].snap(sx[k].t); }
+      show.snap(show.t);
+      itemSpr.forEach(function (sp2) { sp2.snap(sp2.t); });
+      return;
+    }
+    raf = requestAnimationFrame(frame);
   }
 
   function onMove(e) {
     if (e.pointerType === 'touch') return;
     mouseY = e.clientY;
     setHover(e.target.closest ? e.target.closest('.nav-item') : null);
+    wake();
   }
-  function onLeave() { mouseY = null; setHover(null); }
-  function onFocusIn(e) { var it = e.target.closest && e.target.closest('.nav-item'); if (it && it.matches(':focus-visible')) setHover(it); }
-  function onFocusOut() { setHover(null); }
+  function onLeave() { mouseY = null; setHover(null); wake(); }
+  function onFocusIn(e) { var it = e.target.closest && e.target.closest('.nav-item'); if (it && it.matches(':focus-visible')) { setHover(it); wake(); } }
+  function onFocusOut() { setHover(null); wake(); }
+  var mo1, mo2;
+  function onAny() { frameN = 0; wake(); }
 
   function enable() {
     if (on) return; on = true;
     html.classList.add('lq-on'); build();
     sb.addEventListener('pointermove', onMove); sb.addEventListener('pointerleave', onLeave);
     sb.addEventListener('focusin', onFocusIn); sb.addEventListener('focusout', onFocusOut);
-    last = performance.now(); raf = requestAnimationFrame(frame);
+    sb.addEventListener('scroll', onAny, { passive: true }); window.addEventListener('resize', onAny);
+    mo1 = new MutationObserver(onAny); mo1.observe(sb, { attributes: true, attributeFilter: ['class'], subtree: true });
+    mo2 = new MutationObserver(onAny); mo2.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    onAny();
   }
   function disable() {
-    if (!on) return; on = false; cancelAnimationFrame(raf);
+    if (!on) return; on = false; cancelAnimationFrame(raf); raf = 0;
     sb.removeEventListener('pointermove', onMove); sb.removeEventListener('pointerleave', onLeave);
     sb.removeEventListener('focusin', onFocusIn); sb.removeEventListener('focusout', onFocusOut);
+    sb.removeEventListener('scroll', onAny); window.removeEventListener('resize', onAny);
+    if (mo1) mo1.disconnect(); if (mo2) mo2.disconnect(); raf = 0;
     html.classList.remove('lq-on'); showTip(null); hovered = null; mouseY = null;
     if (layer) layer.remove();
     items().forEach(function (el) { el.style.removeProperty('color'); var s = el.querySelector('svg'); if (s) s.style.transform = ''; });
-    itemSpr.clear();
+    itemSpr.clear(); lastH = -1; lastW = -1;
   }
   function sync() { if (MOBILE.matches) disable(); else enable(); }
   if (MOBILE.addEventListener) MOBILE.addEventListener('change', sync); else MOBILE.addListener(sync);
