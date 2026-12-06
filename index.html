@@ -10799,5 +10799,223 @@ body.dark .inv-h-ic { color:#6df0a1; } body.dark .inv-h-ic.down { color:#f08a80;
 })();
 </script>
 
+<!-- ═════════ BARRA LATERAL: DOCK LÍQUIDO (só ícones + bolha com rastro) ═════════ -->
+<style id="lq-style">
+/* trilho de ícones (só no desktop; no celular continua o menu em gaveta com nomes) */
+html.lq-on { --sidebar: 96px; }
+html.lq-on .sidebar {
+  padding: 16px 12px !important; align-items: center !important;
+  scrollbar-width: none; overscroll-behavior: contain;
+}
+html.lq-on .sidebar::-webkit-scrollbar { display: none; }
+html.lq-on .sidebar .logo-name,
+html.lq-on .sidebar .logo-wrap .ln-chev,
+html.lq-on .sidebar .nav-item span,
+html.lq-on .sidebar .btn-quickadd span:last-child { display: none !important; }
+html.lq-on .sidebar .logo-wrap { justify-content: center; width: 100%; padding: 0 !important; margin-bottom: 8px !important; }
+/* o título da seção vira só um traço separador */
+html.lq-on .sidebar .nav-section-label {
+  display: block !important; font-size: 0 !important; line-height: 0 !important; color: transparent !important;
+  width: 26px; height: 1px; padding: 0 !important; margin: 12px auto !important; background: var(--line); overflow: hidden;
+}
+html.lq-on .sidebar .nav-item,
+html.lq-on .sidebar .nav-item:hover,
+html.lq-on .sidebar .nav-item.active {
+  width: 48px !important; height: 48px; min-height: 0; flex: 0 0 auto;
+  padding: 0 !important; margin: 2px 0 !important; justify-content: center !important;
+  background: transparent !important; box-shadow: none !important; border: 0 !important;
+  transform: none !important; transition: none !important; position: relative; z-index: 1;
+  -webkit-tap-highlight-color: transparent;
+}
+html.lq-on .sidebar .nav-item svg { width: 22px !important; height: 22px !important; will-change: transform; }
+html.lq-on .sidebar .nav-item::before,
+html.lq-on .sidebar .nav-item::after { display: none !important; }
+html.lq-on .sidebar .nav-item:focus-visible { outline: 2px solid var(--black); outline-offset: -2px; border-radius: 16px !important; }
+html.lq-on .sidebar .btn-quickadd { width: 48px !important; min-width: 0 !important; padding: 0 !important; }
+html.lq-on .sidebar .sidebar-footer { width: 100%; align-items: center; }
+html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
+
+/* camada da bolha (fica atrás dos ícones) */
+#lq-layer { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; z-index: 0; }
+#lq-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#lq-g { fill: var(--black); }
+#lq-probe-a, #lq-probe-b { position: absolute; width: 0; height: 0; visibility: hidden; }
+#lq-probe-a { color: var(--black); }
+#lq-probe-b { color: var(--bg); }
+
+/* dica com o nome (aparece ao lado do ícone) */
+.lq-tip {
+  position: fixed; z-index: 300; pointer-events: none; white-space: nowrap;
+  padding: 7px 13px; border-radius: 999px; background: var(--black); color: var(--bg);
+  font: 600 12.5px var(--font); letter-spacing: -.005em;
+  box-shadow: 0 8px 24px -10px #0006;
+  opacity: 0; transform: translate(-8px, -50%) scale(.92); transform-origin: left center;
+  transition: opacity .2s ease, transform .38s cubic-bezier(.22, 1, .36, 1);
+}
+.lq-tip.in { opacity: 1; transform: translate(0, -50%) scale(1); }
+.lq-tip.out { opacity: 0; transform: translate(-6px, -50%) scale(.94); transition-duration: .18s; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  var sb = document.querySelector('.sidebar');
+  if (!sb) return;
+  var html = document.documentElement;
+  var MOBILE = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
+  var NS = 'http://www.w3.org/2000/svg';
+
+  /* mola (massa-mola-amortecedor), como o useSpring */
+  function Spring(v, k, c) { this.x = v; this.v = 0; this.t = v; this.k = k; this.c = c; }
+  Spring.prototype.step = function (dt) {
+    var n = Math.ceil(dt / 0.008), h = dt / n;
+    for (var i = 0; i < n; i++) {
+      var a = -this.k * (this.x - this.t) - this.c * this.v;
+      this.v += a * h; this.x += this.v * h;
+    }
+  };
+  Spring.prototype.snap = function (v) { this.x = this.t = v; this.v = 0; };
+
+  var CFG = { magnification: 1.32, sigma: 58, blob: 44, colorReach: 30 };
+  var on = false, raf = 0, last = 0, frameN = 0;
+  var layer, g, rects = [], probeA, probeB, inited = false;
+  var sy = [], sx = [], show, itemSpr = new Map();
+  var hovered = null, mouseY = null, tipCur = null;
+  var cBlack = [10, 10, 10], cBg = [229, 229, 226];
+
+  function parseRGB(s) { var m = String(s).match(/[\d.]+/g); return m ? [+m[0], +m[1], +m[2]] : null; }
+  function readColors() {
+    var a = parseRGB(getComputedStyle(probeA).color), b = parseRGB(getComputedStyle(probeB).color);
+    if (a) cBlack = a; if (b) cBg = b;
+  }
+  function items() { return Array.prototype.slice.call(sb.querySelectorAll('.nav-item')); }
+
+  function build() {
+    layer = document.createElement('div'); layer.id = 'lq-layer'; layer.setAttribute('aria-hidden', 'true');
+    layer.innerHTML =
+      '<svg><defs><filter id="lq-goo" filterUnits="userSpaceOnUse" x="-60" y="-60" width="260" height="6000" color-interpolation-filters="sRGB">' +
+      '<feGaussianBlur in="SourceGraphic" stdDeviation="7" result="b"/>' +
+      '<feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter></defs>' +
+      '<g id="lq-g" filter="url(#lq-goo)"></g></svg><i id="lq-probe-a"></i><i id="lq-probe-b"></i>';
+    sb.insertBefore(layer, sb.firstChild);
+    g = layer.querySelector('#lq-g'); probeA = layer.querySelector('#lq-probe-a'); probeB = layer.querySelector('#lq-probe-b');
+    rects = [];
+    [CFG.blob, CFG.blob - 4, CFG.blob - 10].forEach(function () {
+      var r = document.createElementNS(NS, 'rect'); r.setAttribute('rx', 16); g.appendChild(r); rects.push(r);
+    });
+    // cabeça (rápida) + dois rastros (mais lentos): a goo junta tudo numa gota esticada
+    sy = [new Spring(0, 420, 31), new Spring(0, 230, 24), new Spring(0, 130, 18)];
+    sx = [new Spring(0, 420, 31), new Spring(0, 230, 24), new Spring(0, 130, 18)];
+    show = new Spring(0, 220, 26);
+    inited = false; readColors();
+  }
+
+  function setHover(el) {
+    if (el === hovered) return;
+    hovered = el; showTip(el);
+  }
+  function showTip(el) {
+    if (tipCur && tipCur.el === el) return;
+    if (tipCur) { var o = tipCur.node; o.classList.remove('in'); o.classList.add('out'); setTimeout(function () { o.remove(); }, 260); tipCur = null; }
+    if (!el) return;
+    var n = document.createElement('div'); n.className = 'lq-tip';
+    n.textContent = el.getAttribute('data-tip') || el.textContent.trim();
+    var r = el.getBoundingClientRect(), sr = sb.getBoundingClientRect();
+    n.style.left = (sr.right + 10) + 'px'; n.style.top = (r.top + r.height / 2) + 'px';
+    document.body.appendChild(n);
+    requestAnimationFrame(function () { n.classList.add('in'); });
+    tipCur = { el: el, node: n };
+  }
+
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  function frame(ts) {
+    if (!on) return;
+    raf = requestAnimationFrame(frame);
+    var dt = Math.min(0.033, (ts - last) / 1000 || 0.016); last = ts; frameN++;
+    if (frameN % 40 === 1) readColors();
+
+    var list = items(), sr = sb.getBoundingClientRect();
+    var h = sb.scrollHeight; if (layer.style.height !== h + 'px') layer.style.height = h + 'px';
+    var active = sb.querySelector('.nav-item.active');
+    var target = hovered || active;
+    var cy = [], cx = [];
+    list.forEach(function (el, i) {
+      var r = el.getBoundingClientRect();
+      cy[i] = r.top - sr.top + sb.scrollTop + r.height / 2;
+      cx[i] = r.left - sr.left + r.width / 2;
+    });
+    var ti = target ? list.indexOf(target) : -1;
+
+    if (ti >= 0 && cy[ti] > 0) {
+      if (!inited) { for (var k = 0; k < 3; k++) { sy[k].snap(cy[ti]); sx[k].snap(cx[ti]); } inited = true; }
+      for (var j = 0; j < 3; j++) { sy[j].t = cy[ti]; sx[j].t = cx[ti]; }
+      show.t = 1;
+    } else show.t = 0;
+
+    for (var s = 0; s < 3; s++) { sy[s].step(dt); sx[s].step(dt); }
+    show.step(dt);
+
+    var sc = Math.max(0, Math.min(1.08, show.x));
+    var sizes = [CFG.blob, CFG.blob - 4, CFG.blob - 10];
+    for (var q = 0; q < 3; q++) {
+      var S = sizes[q] * sc, r = rects[q];
+      r.setAttribute('x', (sx[q].x - S / 2).toFixed(2));
+      r.setAttribute('y', (sy[q].x - S / 2).toFixed(2));
+      r.setAttribute('width', Math.max(0, S).toFixed(2)); r.setAttribute('height', Math.max(0, S).toFixed(2));
+      r.setAttribute('rx', Math.max(0, S * 0.36).toFixed(2));
+    }
+
+    // cor do ícone (inverte quando a bolha passa por baixo) + lupa perto do mouse
+    var headY = sy[0].x;
+    list.forEach(function (el, i) {
+      var t = Math.max(0, 1 - Math.abs(headY - cy[i]) / CFG.colorReach) * Math.min(1, show.x);
+      t = t * t * (3 - 2 * t);
+      var rr = Math.round(lerp(cBlack[0], cBg[0], t)), gg = Math.round(lerp(cBlack[1], cBg[1], t)), bb = Math.round(lerp(cBlack[2], cBg[2], t));
+      var al = lerp(0.52, 1, t).toFixed(3);
+      el.style.setProperty('color', 'rgba(' + rr + ',' + gg + ',' + bb + ',' + al + ')', 'important');
+
+      var sp = itemSpr.get(el); if (!sp) { sp = new Spring(1, 280, 22); itemSpr.set(el, sp); }
+      var want = 1;
+      if (mouseY !== null) {
+        var r2 = el.getBoundingClientRect(), d = mouseY - (r2.top + r2.height / 2);
+        want = 1 + (CFG.magnification - 1) * Math.exp(-Math.pow(d / CFG.sigma, 2));
+      }
+      sp.t = want; sp.step(dt);
+      var svg = el.querySelector('svg'); if (svg) svg.style.transform = 'scale(' + sp.x.toFixed(3) + ')';
+    });
+  }
+
+  function onMove(e) {
+    if (e.pointerType === 'touch') return;
+    mouseY = e.clientY;
+    setHover(e.target.closest ? e.target.closest('.nav-item') : null);
+  }
+  function onLeave() { mouseY = null; setHover(null); }
+  function onFocusIn(e) { var it = e.target.closest && e.target.closest('.nav-item'); if (it && it.matches(':focus-visible')) setHover(it); }
+  function onFocusOut() { setHover(null); }
+
+  function enable() {
+    if (on) return; on = true;
+    html.classList.add('lq-on'); build();
+    sb.addEventListener('pointermove', onMove); sb.addEventListener('pointerleave', onLeave);
+    sb.addEventListener('focusin', onFocusIn); sb.addEventListener('focusout', onFocusOut);
+    last = performance.now(); raf = requestAnimationFrame(frame);
+  }
+  function disable() {
+    if (!on) return; on = false; cancelAnimationFrame(raf);
+    sb.removeEventListener('pointermove', onMove); sb.removeEventListener('pointerleave', onLeave);
+    sb.removeEventListener('focusin', onFocusIn); sb.removeEventListener('focusout', onFocusOut);
+    html.classList.remove('lq-on'); showTip(null); hovered = null; mouseY = null;
+    if (layer) layer.remove();
+    items().forEach(function (el) { el.style.removeProperty('color'); var s = el.querySelector('svg'); if (s) s.style.transform = ''; });
+    itemSpr.clear();
+  }
+  function sync() { if (MOBILE.matches) disable(); else enable(); }
+  if (MOBILE.addEventListener) MOBILE.addEventListener('change', sync); else MOBILE.addListener(sync);
+  sync();
+})();
+</script>
+
 </body>
 </html>
