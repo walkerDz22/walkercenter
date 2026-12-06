@@ -10836,7 +10836,7 @@ html.lq-on .sidebar .sidebar-footer { width: 100%; align-items: center; }
 html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
 
 /* camada da bolha (fica atrás dos ícones) */
-#lq-layer { position: absolute; left: 0; top: 0; width: 100%; height: 180px; pointer-events: none; z-index: 0; contain: layout paint style; will-change: transform; }
+#lq-layer { position: absolute; left: 0; top: 0; width: 100%; height: 220px; pointer-events: none; z-index: 0; contain: layout paint style; will-change: transform; }
 #lq-layer svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 #lq-g { fill: var(--black); }
 #lq-probe-a, #lq-probe-b { position: absolute; width: 0; height: 0; visibility: hidden; }
@@ -10853,7 +10853,7 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
   transition: opacity .2s ease, transform .38s cubic-bezier(.22, 1, .36, 1);
 }
 .lq-tip.in { opacity: 1; transform: translate(0, -50%) scale(1); }
-.lq-tip.out { opacity: 0; transform: translate(-6px, -50%) scale(.94); transition-duration: .18s; }
+.lq-tip.out { opacity: 0; transform: translate(-6px, -50%) scale(.94); transition-duration: .1s; }
 </style>
 
 <script>
@@ -10863,24 +10863,32 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
   if (!sb) return;
   var html = document.documentElement;
   var MOBILE = matchMedia('(max-width: 760px), (max-height: 500px) and (pointer: coarse)');
+  var REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
   var NS = 'http://www.w3.org/2000/svg';
 
-  /* mola (massa-mola-amortecedor), como o useSpring */
+  /* mola (massa-mola-amortecedor), igual ao useSpring do Framer */
   function Spring(v, k, c) { this.x = v; this.v = 0; this.t = v; this.k = k; this.c = c; }
   Spring.prototype.step = function (dt) {
     var n = Math.ceil(dt / 0.008), h = dt / n;
-    for (var i = 0; i < n; i++) {
-      var a = -this.k * (this.x - this.t) - this.c * this.v;
-      this.v += a * h; this.x += this.v * h;
-    }
+    for (var i = 0; i < n; i++) { var a = -this.k * (this.x - this.t) - this.c * this.v; this.v += a * h; this.x += this.v * h; }
   };
-  Spring.prototype.snap = function (v) { this.x = this.t = v; this.v = 0; };
+  Spring.prototype.snap = function (v) { if (v === undefined) v = this.t; this.x = this.t = v; this.v = 0; };
+  function near(sp, e, ve) { return Math.abs(sp.x - sp.t) < e && Math.abs(sp.v) < ve; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
 
-  var CFG = { magnification: 1.32, sigma: 58, blob: 44, colorReach: 30 };
-  var on = false, raf = 0, last = 0, frameN = 0;
-  var layer, flt, lastH = -1, lastW = -1, g, rects = [], probeA, probeB, inited = false;
-  var sy = [], sx = [], show, itemSpr = new Map();
-  var hovered = null, mouseY = null, tipCur = null;
+  /* ---- troque aqui ---- */
+  var CFG = {
+    magnification: 1.35,   // quanto o ícone cresce perto do mouse
+    blob: 44,              // tamanho da bolha presa ao ícone
+    dot: 13,               // raio da gota que segue o cursor
+    colorReach: 30         // distância em que o ícone inverte a cor
+  };
+  var H = 110;             // linha central da camada (a camada tem 220px de altura)
+
+  var on = false, raf = 0, last = 0, frameN = 0, inited = false, lastW = -1;
+  var layer, flt, blob, dot, probeA, probeB;
+  var fe, mx, my, dotOn, show, itemSpr = new Map();
+  var mouseX = null, mouseY = null, focusEl = null, tipCur = null, tipIdx = -2;
   var cBlack = [10, 10, 10], cBg = [229, 229, 226];
 
   function parseRGB(s) { var m = String(s).match(/[\d.]+/g); return m ? [+m[0], +m[1], +m[2]] : null; }
@@ -10893,45 +10901,34 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
   function build() {
     layer = document.createElement('div'); layer.id = 'lq-layer'; layer.setAttribute('aria-hidden', 'true');
     layer.innerHTML =
-      '<svg><defs><filter id="lq-goo" filterUnits="userSpaceOnUse" x="-20" y="-20" width="120" height="220" color-interpolation-filters="sRGB">' +
+      '<svg><defs><filter id="lq-goo" filterUnits="userSpaceOnUse" x="-20" y="-20" width="120" height="260" color-interpolation-filters="sRGB">' +
       '<feGaussianBlur in="SourceGraphic" stdDeviation="6" result="b"/>' +
-      '<feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter></defs>' +
-      '<g id="lq-g" filter="url(#lq-goo)"></g></svg><i id="lq-probe-a"></i><i id="lq-probe-b"></i>';
+      '<feColorMatrix in="b" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -9"/></filter></defs>' +
+      '<g id="lq-g" filter="url(#lq-goo)"><rect id="lq-blob" rx="16"/><circle id="lq-dot" r="0"/></g></svg>' +
+      '<i id="lq-probe-a"></i><i id="lq-probe-b"></i>';
     sb.insertBefore(layer, sb.firstChild);
-    flt = layer.querySelector('#lq-goo'); g = layer.querySelector('#lq-g'); probeA = layer.querySelector('#lq-probe-a'); probeB = layer.querySelector('#lq-probe-b');
-    rects = [];
-    [CFG.blob, CFG.blob - 4, CFG.blob - 10].forEach(function () {
-      var r = document.createElementNS(NS, 'rect'); r.setAttribute('rx', 16); g.appendChild(r); rects.push(r);
-    });
-    // cabeça (rápida) + dois rastros (mais lentos): a goo junta tudo numa gota esticada
-    sy = [new Spring(0, 560, 36), new Spring(0, 360, 28), new Spring(0, 240, 23)];
-    sx = [new Spring(0, 560, 36), new Spring(0, 360, 28), new Spring(0, 240, 23)];
-    show = new Spring(0, 220, 26);
-    inited = false; readColors();
+    flt = layer.querySelector('#lq-goo'); blob = layer.querySelector('#lq-blob'); dot = layer.querySelector('#lq-dot');
+    probeA = layer.querySelector('#lq-probe-a'); probeB = layer.querySelector('#lq-probe-b');
+    var red = REDUCED.matches;
+    fe = new Spring(0, red ? 2000 : 300, red ? 90 : 28);          // bolha presa ao ícone
+    mx = new Spring(0, red ? 2000 : 520, red ? 90 : 36);          // gota: segue o cursor
+    my = new Spring(0, red ? 2000 : 520, red ? 90 : 36);
+    dotOn = new Spring(0, 320, 28); show = new Spring(0, 240, 26);
+    inited = false; lastW = -1; readColors();
   }
 
-  function setHover(el) {
-    if (el === hovered) return;
-    hovered = el; showTip(el);
-  }
-  function showTip(el) {
-    if (tipCur && tipCur.el === el) return;
-    if (tipCur) { var o = tipCur.node; o.classList.remove('in'); o.classList.add('out'); setTimeout(function () { o.remove(); }, 260); tipCur = null; }
+  function showTip(el, y, left, idx) {
+    if (idx === tipIdx) return; tipIdx = idx;
+    if (tipCur) { var o = tipCur; o.classList.remove('in'); o.classList.add('out'); setTimeout(function () { o.remove(); }, 140); tipCur = null; }
     if (!el) return;
     var n = document.createElement('div'); n.className = 'lq-tip';
     n.textContent = el.getAttribute('data-tip') || el.textContent.trim();
-    var r = el.getBoundingClientRect(), sr = sb.getBoundingClientRect();
-    n.style.left = (sr.right + 10) + 'px'; n.style.top = (r.top + r.height / 2) + 'px';
+    n.style.left = (left + 10) + 'px'; n.style.top = y + 'px';
     document.body.appendChild(n);
     requestAnimationFrame(function () { n.classList.add('in'); });
-    tipCur = { el: el, node: n };
+    tipCur = n;
   }
 
-  function lerp(a, b, t) { return a + (b - a) * t; }
-
-  var MAXD = [0, 18, 34];   // o rastro nunca se afasta mais que isso da cabeça (a gota não se parte)
-
-  function near(sp, e, ve) { return Math.abs(sp.x - sp.t) < e && Math.abs(sp.v) < ve; }
   function wake() { if (on && !raf) { last = performance.now(); raf = requestAnimationFrame(frame); } }
 
   function frame(ts) {
@@ -10939,81 +10936,88 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
     if (!on) return;
     var dt = Math.min(0.033, (ts - last) / 1000 || 0.016); last = ts; frameN++;
 
-    /* ── 1) LEITURAS (todas juntas, sem escrever no DOM no meio) ── */
-    var list = items(), n = list.length, sr = sb.getBoundingClientRect(), top = sb.scrollTop;
-    var active = sb.querySelector('.nav-item.active');
-    var cy = new Array(n), cx = new Array(n), vy = new Array(n), r, i;
+    /* ── 1) LEITURAS (todas juntas) ── */
+    var list = items(), n = list.length, sr = sb.getBoundingClientRect(), top = sb.scrollTop, i, r;
+    var cy = [], cx = [], vy = [], vh = [];
     for (i = 0; i < n; i++) {
       r = list[i].getBoundingClientRect();
-      cy[i] = r.top - sr.top + top + r.height / 2;
-      cx[i] = r.left - sr.left + r.width / 2;
-      vy[i] = r.top + r.height / 2;
+      cy[i] = r.top - sr.top + top + r.height / 2; cx[i] = r.left - sr.left + r.width / 2;
+      vy[i] = r.top + r.height / 2; vh[i] = r.height;
     }
     if (frameN % 60 === 1) readColors();
+    var active = sb.querySelector('.nav-item.active'), ai = active ? list.indexOf(active) : -1;
 
-    /* ── 2) FÍSICA ── */
-    var target = hovered || active, ti = target ? list.indexOf(target) : -1, k, j;
-    if (ti >= 0 && cy[ti] > 0) {
-      if (!inited) { for (k = 0; k < 3; k++) { sy[k].snap(cy[ti]); sx[k].snap(cx[ti]); } inited = true; }
-      for (j = 0; j < 3; j++) { sy[j].t = cy[ti]; sx[j].t = cx[ti]; }
-      show.t = 1;
+    /* ── 2) QUAL ÍCONE ESTÁ "EM HOVER": sempre o MAIS PRÓXIMO do cursor (sem buracos entre os ícones) ── */
+    var reduced = REDUCED.matches, hi = -1;
+    if (mouseY !== null && n && !reduced) {
+      var zTop = vy[0] - vh[0] / 2 - 14, zBot = vy[n - 1] + vh[n - 1] / 2 + 14;
+      if (mouseY >= zTop && mouseY <= zBot && mouseX >= sr.left && mouseX <= sr.right) {
+        var best = 1e9; for (i = 0; i < n; i++) { var dd = Math.abs(mouseY - vy[i]); if (dd < best) { best = dd; hi = i; } }
+      }
+    }
+    var mouseOn = hi >= 0;
+    if (hi < 0 && focusEl) hi = list.indexOf(focusEl);
+    var ti = hi >= 0 ? hi : ai;
+
+    /* ── 3) FÍSICA ── */
+    if (ti >= 0 && n) {
+      if (!inited) { fe.snap(cy[ti]); inited = true; }
+      fe.t = cy[ti]; show.t = 1;
     } else show.t = 0;
-    for (k = 0; k < 3; k++) { sy[k].step(dt); sx[k].step(dt); }
-    show.step(dt);
-    for (k = 1; k < 3; k++) {
-      var d = sy[k].x - sy[0].x;
-      if (Math.abs(d) > MAXD[k]) sy[k].x = sy[0].x + (d < 0 ? -MAXD[k] : MAXD[k]);
-      sx[k].x = sx[0].x;
-    }
-    var sc = Math.max(0, Math.min(1.08, show.x)), headY = sy[0].x;
+    var railX = n ? cx[0] : sr.width / 2;
+    dotOn.t = mouseOn ? 1 : 0;
+    if (mouseOn) { mx.t = Math.max(10, Math.min(sr.width - 10, mouseX - sr.left)); my.t = mouseY - sr.top + top; }
+    else if (dotOn.x < 0.03) { mx.snap(railX); my.snap(fe.x); }     // gota invisível: fica no lugar certo
+    else { mx.t = railX; my.t = fe.x; }
+    fe.step(dt); mx.step(dt); my.step(dt); dotOn.step(dt); show.step(dt);
 
-    /* ── 3) ESCRITAS ── */
-    if (sr.width !== lastW) { lastW = sr.width; flt.setAttribute('width', Math.round(sr.width + 40)); }
-    var oy = headY - 90;
+    /* ── 4) ESCRITAS ── */
+    var oy = fe.x - H;
     layer.style.transform = 'translate3d(0,' + oy.toFixed(2) + 'px,0)';
-    layer.style.visibility = sc < 0.01 ? 'hidden' : 'visible';
-    var sizes = [CFG.blob, CFG.blob - 4, CFG.blob - 10];
-    for (k = 0; k < 3; k++) {
-      var S = Math.max(0, sizes[k] * sc), rc = rects[k];
-      rc.setAttribute('x', (sx[k].x - S / 2).toFixed(1));
-      rc.setAttribute('y', (sy[k].x - oy - S / 2).toFixed(1));
-      rc.setAttribute('width', S.toFixed(1)); rc.setAttribute('height', S.toFixed(1));
-      rc.setAttribute('rx', (S * 0.36).toFixed(1));
-    }
+    layer.style.visibility = show.x < 0.01 ? 'hidden' : 'visible';
+    if (sr.width !== lastW) { lastW = sr.width; flt.setAttribute('width', Math.round(sr.width + 40)); }
+    var S = CFG.blob * Math.max(0, Math.min(1.05, show.x));
+    var stretch = 1 + Math.min(Math.abs(fe.v) / 1500, 0.22), sxs = 1 / Math.sqrt(stretch);
+    blob.setAttribute('x', (railX - S / 2).toFixed(1)); blob.setAttribute('y', (H - S / 2).toFixed(1));
+    blob.setAttribute('width', S.toFixed(1)); blob.setAttribute('height', S.toFixed(1)); blob.setAttribute('rx', (S * 0.36).toFixed(1));
+    blob.setAttribute('transform', 'translate(' + railX.toFixed(1) + ' ' + H + ') scale(' + sxs.toFixed(3) + ' ' + stretch.toFixed(3) + ') translate(' + (-railX).toFixed(1) + ' ' + (-H) + ')');
+    var dy = Math.max(-36, Math.min(36, my.x - fe.x));
+    dot.setAttribute('cx', mx.x.toFixed(1)); dot.setAttribute('cy', (H + dy).toFixed(1));
+    dot.setAttribute('r', (CFG.dot * Math.max(0, Math.min(1.1, dotOn.x))).toFixed(2));
+
     var settled = true;
     for (i = 0; i < n; i++) {
       var el = list[i];
-      var t = Math.max(0, 1 - Math.abs(headY - cy[i]) / CFG.colorReach) * Math.min(1, show.x);
+      var t = Math.max(0, 1 - Math.abs(fe.x - cy[i]) / CFG.colorReach) * Math.min(1, show.x);
       t = t * t * (3 - 2 * t);
       el.style.setProperty('color', 'rgba(' + Math.round(lerp(cBlack[0], cBg[0], t)) + ',' + Math.round(lerp(cBlack[1], cBg[1], t)) + ',' +
         Math.round(lerp(cBlack[2], cBg[2], t)) + ',' + lerp(0.52, 1, t).toFixed(3) + ')', 'important');
-      var sp = itemSpr.get(el); if (!sp) { sp = new Spring(1, 300, 24); itemSpr.set(el, sp); }
+      /* lupa: mesma curva do original (cresce perto do mouse, volta a 1 a 150px) */
       var want = 1;
-      if (mouseY !== null) { var dd = mouseY - vy[i]; want = 1 + (CFG.magnification - 1) * Math.exp(-Math.pow(dd / CFG.sigma, 2)); }
+      if (mouseOn) {
+        var d = Math.abs(mouseY - vy[i]), m = CFG.magnification, mid = m * 0.5 + 0.5;
+        want = d <= 0 ? m : d >= 150 ? 1 : d <= 80 ? m + (mid - m) * (d / 80) : mid + (1 - mid) * ((d - 80) / 70);
+      }
+      var sp = itemSpr.get(el); if (!sp) { sp = new Spring(1, 320, 26); itemSpr.set(el, sp); }
       sp.t = want; sp.step(dt);
       var sv = el.firstElementChild; if (sv && sv.tagName === 'svg') sv.style.transform = 'scale(' + sp.x.toFixed(3) + ')';
       if (!near(sp, 0.002, 0.02)) settled = false;
     }
-    for (k = 0; k < 3; k++) if (!near(sy[k], 0.15, 2) || !near(sx[k], 0.15, 2)) settled = false;
-    if (!near(show, 0.002, 0.02)) settled = false;
-    if (settled) {            // tudo parado: encaixa exato e dorme até o próximo evento
-      for (k = 0; k < 3; k++) { sy[k].snap(sy[k].t); sx[k].snap(sx[k].t); }
-      show.snap(show.t);
-      itemSpr.forEach(function (sp2) { sp2.snap(sp2.t); });
+    showTip(hi >= 0 ? list[hi] : null, hi >= 0 ? vy[hi] : 0, sr.right, hi);
+
+    if (!near(fe, 0.1, 1) || !near(mx, 0.1, 1) || !near(my, 0.1, 1) || !near(dotOn, 0.002, 0.02) || !near(show, 0.002, 0.02)) settled = false;
+    if (settled) {                       // tudo parado: encaixa exato e dorme até o próximo evento
+      fe.snap(); mx.snap(); my.snap(); dotOn.snap(); show.snap();
+      itemSpr.forEach(function (sp2) { sp2.snap(); });
       return;
     }
     raf = requestAnimationFrame(frame);
   }
 
-  function onMove(e) {
-    if (e.pointerType === 'touch') return;
-    mouseY = e.clientY;
-    setHover(e.target.closest ? e.target.closest('.nav-item') : null);
-    wake();
-  }
-  function onLeave() { mouseY = null; setHover(null); wake(); }
-  function onFocusIn(e) { var it = e.target.closest && e.target.closest('.nav-item'); if (it && it.matches(':focus-visible')) { setHover(it); wake(); } }
-  function onFocusOut() { setHover(null); wake(); }
+  function onMove(e) { if (e.pointerType === 'touch') return; mouseX = e.clientX; mouseY = e.clientY; wake(); }
+  function onLeave() { mouseX = mouseY = null; wake(); }
+  function onFocusIn(e) { var it = e.target.closest && e.target.closest('.nav-item'); focusEl = it && it.matches(':focus-visible') ? it : null; wake(); }
+  function onFocusOut() { focusEl = null; wake(); }
   var mo1, mo2;
   function onAny() { frameN = 0; wake(); }
 
@@ -11032,11 +11036,11 @@ html.lq-on .sidebar .sidebar-footer-row { flex-direction: column; gap: 2px; }
     sb.removeEventListener('pointermove', onMove); sb.removeEventListener('pointerleave', onLeave);
     sb.removeEventListener('focusin', onFocusIn); sb.removeEventListener('focusout', onFocusOut);
     sb.removeEventListener('scroll', onAny); window.removeEventListener('resize', onAny);
-    if (mo1) mo1.disconnect(); if (mo2) mo2.disconnect(); raf = 0;
-    html.classList.remove('lq-on'); showTip(null); hovered = null; mouseY = null;
+    if (mo1) mo1.disconnect(); if (mo2) mo2.disconnect();
+    html.classList.remove('lq-on'); showTip(null, 0, 0, -2); mouseX = mouseY = null; focusEl = null;
     if (layer) layer.remove();
-    items().forEach(function (el) { el.style.removeProperty('color'); var s = el.querySelector('svg'); if (s) s.style.transform = ''; });
-    itemSpr.clear(); lastH = -1; lastW = -1;
+    items().forEach(function (el) { el.style.removeProperty('color'); var s = el.firstElementChild; if (s && s.tagName === 'svg') s.style.transform = ''; });
+    itemSpr.clear();
   }
   function sync() { if (MOBILE.matches) disable(); else enable(); }
   if (MOBILE.addEventListener) MOBILE.addEventListener('change', sync); else MOBILE.addListener(sync);
